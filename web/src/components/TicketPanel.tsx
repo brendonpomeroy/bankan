@@ -177,7 +177,7 @@ export default function TicketPanel({ id, project, onClose, onOpen }: { id: stri
                 <div className="col" style={{ marginTop: 26, gap: 8 }}>
                   {!!t.children?.length && (
                     <div className="row small" style={{ alignItems: "flex-start" }}>
-                      <span className="muted row" style={{ gap: 5, width: 96 }}>
+                      <span className="muted row" style={{ gap: 5, width: 96, flex: "none", paddingTop: 2 }}>
                         <I.Subtask size={13} /> Sub-tickets
                       </span>
                       <TicketRefs ids={t.children} onOpen={onOpen} />
@@ -185,7 +185,7 @@ export default function TicketPanel({ id, project, onClose, onOpen }: { id: stri
                   )}
                   {!!t.blocked_by?.length && (
                     <div className="row small" style={{ alignItems: "flex-start" }}>
-                      <span className="row" style={{ gap: 5, width: 96, color: "var(--danger)" }}>
+                      <span className="row" style={{ gap: 5, width: 96, flex: "none", paddingTop: 2, color: "var(--danger)" }}>
                         <I.Blocked size={13} /> Blocked by
                       </span>
                       <TicketRefs ids={t.blocked_by} onOpen={onOpen} />

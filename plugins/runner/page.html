@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Runner</title>
+<style>
+:root {
+  --bg: #ffffff; --panel: #ffffff; --panel-2: #f4f4f6; --border: #ececf0; --hover: rgba(20,22,30,.045);
+  --text: #17181c; --text-2: #5d5f6b; --text-3: #93959f;
+  --accent: #5e6ad2; --accent-soft: rgba(94,106,210,.1); --danger: #dc4c43; --ok: #2fa86b; --warn: #e39b2d;
+  --shadow: 0 1px 2px rgba(16,17,24,.05), 0 0 0 1px rgba(16,17,24,.035);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16171b; --panel: #1c1d22; --panel-2: #222329; --border: #2a2b31; --hover: rgba(255,255,255,.045);
+    --text: #e9eaee; --text-2: #a0a2ad; --text-3: #6c6e79; --accent: #7c86f0; --accent-soft: rgba(124,134,240,.14);
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 0 0 1px rgba(255,255,255,.04); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16171b; --panel: #1c1d22; --panel-2: #222329; --border: #2a2b31; --hover: rgba(255,255,255,.045);
+  --text: #e9eaee; --text-2: #a0a2ad; --text-3: #6c6e79; --accent: #7c86f0; --accent-soft: rgba(124,134,240,.14);
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 0 0 1px rgba(255,255,255,.04); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13.5px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+main { max-width: 1100px; padding: 28px 36px 48px; display: flex; flex-direction: column; gap: 18px; }
+h1 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+h2 { font-size: 13px; margin: 0; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+h2 .n { color: var(--text-3); font-weight: 500; }
+.head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.muted { color: var(--text-2); }
+.faint { color: var(--text-3); }
+.small { font-size: 12px; }
+.mono { font-family: var(--mono); font-size: 12px; }
+section { background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 820px) { .grid { grid-template-columns: 1fr; } main { padding: 20px 16px; } }
+button { font: inherit; font-size: 12.5px; padding: 5px 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
+button:hover { background: var(--hover); }
+button.primary { background: var(--accent); border-color: transparent; color: #fff; }
+.banner { border-radius: 9px; padding: 9px 12px; background: var(--accent-soft); color: var(--text); font-size: 12.5px; }
+.banner.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.banner.err { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.rows { display: flex; flex-direction: column; }
+.row { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--border); }
+.row:first-child { border-top: 0; }
+.row .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .why { grid-column: 2 / 4; color: var(--text-2); font-size: 12px; margin-top: -2px; }
+a.id { color: var(--accent); text-decoration: none; font-family: var(--mono); font-size: 12px; }
+a.id:hover { text-decoration: underline; }
+.chip { display: inline-flex; gap: 4px; align-items: center; padding: 1px 7px; border-radius: 99px; background: var(--panel-2); color: var(--text-2); font-size: 11.5px; white-space: nowrap; }
+.chip.ok { color: var(--ok); } .chip.bad { color: var(--danger); } .chip.warn { color: var(--warn); }
+.empty { color: var(--text-3); font-size: 12.5px; padding: 4px 0; }
+.run { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.run .top { display: flex; gap: 8px; align-items: baseline; }
+.stats { display: flex; gap: 14px; flex-wrap: wrap; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.last { color: var(--text-3); font-size: 12px; white-space: pre-wrap; max-height: 3.2em; overflow: hidden; }
+.proj { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); }
+.proj:first-child { border-top: 0; }
+.proj .key { font-family: var(--mono); font-size: 12px; font-weight: 600; }
+.proj .where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj .st { font-size: 12px; color: var(--text-3); }
+.proj.on .st { color: var(--ok); }
+.proj .acts { display: flex; gap: 6px; }
+.form { border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.form:empty { display: none; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
+label.f.wide { grid-column: 1 / -1; }
+label.f .hint { color: var(--text-3); font-size: 11.5px; }
+input, select, textarea { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg); color: var(--text); min-width: 0; }
+textarea { font-family: var(--mono); font-size: 12px; resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.form .bar-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#worktrees .bar-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.msg { font-size: 12.5px; }
+.msg.err { color: var(--danger); }
+.msg.ok { color: var(--ok); }
+table.sizes td, table.sizes th { padding-right: 10px; }
+table.sizes input, table.sizes select { width: 100%; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+th { text-align: left; font-weight: 500; color: var(--text-3); padding: 4px 6px 4px 0; }
+td { padding: 5px 6px 5px 0; border-top: 1px solid var(--border); }
+td.r, th.r { text-align: right; }
+.bars { display: flex; align-items: flex-end; gap: 4px; height: 90px; }
+.bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; gap: 2px; }
+.bar .fill { background: var(--accent); border-radius: 3px 3px 0 0; min-height: 1px; }
+.bar .lbl { font-size: 10px; color: var(--text-3); text-align: center; }
+.kpis { display: flex; gap: 22px; flex-wrap: wrap; }
+.kpi .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi .k { font-size: 11.5px; color: var(--text-3); }
+
+.agent-content { max-height:60vh; overflow:auto; overflow-wrap:anywhere; padding:16px; border:1px solid var(--border,#444); border-radius:10px; }
+.agent-content.raw { white-space:pre-wrap; font:12px/1.6 ui-monospace,monospace; }
+.chat-message { margin:0 0 16px; padding:16px 18px; border:1px solid var(--border,#444); border-radius:12px; background:var(--panel,transparent); }
+.chat-message header { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.07em; opacity:.65; margin-bottom:10px; }
+.chat-user { border-left:3px solid #7e95e8; }
+.chat-agent { border-left:3px solid #6bb99a; }
+.chat-body { font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+.chat-body p { margin:0 0 12px; } .chat-body p:last-child { margin-bottom:0; }
+.chat-body h3 { font-size:15px; margin:16px 0 8px; } .chat-body h3:first-child { margin-top:0; }
+.chat-body ul,.chat-body ol { margin:8px 0 12px; padding-left:24px; }
+.chat-body code { font:12px/1.6 ui-monospace,SFMono-Regular,monospace; background:rgba(127,127,127,.12); padding:2px 5px; border-radius:4px; }
+.chat-code,.chat-tool { margin:10px 0; border:1px solid var(--border,#444); border-radius:8px; background:rgba(127,127,127,.05); }
+.chat-code summary,.chat-tool summary { cursor:pointer; padding:9px 12px; font:12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+.chat-code summary span { opacity:.55; margin-left:12px; } .chat-code[open] summary span { display:none; }
+.chat-code pre { padding:12px; margin:0; overflow:auto; white-space:pre; max-height:400px; }
+.chat-code pre code { background:none; padding:0; } .chat-tool > p,.chat-tool > .chat-code { margin:12px; }
+.chat-failed { border-color:#cb6666; } .chat-system { font-size:12px; opacity:.6; margin:12px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <h1>Runner</h1>
+    <span id="status" class="chip"></span>
+    <span class="spacer"></span>
+    <span id="updated" class="faint small"></span>
+  </div>
+  <div id="banners"></div>
+  <section>
+    <div class="head"><h2>Projects</h2><span class="spacer"></span><button data-do="add-project">+ Add project</button></div>
+    <div class="form" id="project-form"></div>
+    <div class="rows" id="projects"></div>
+  </section>
+  <section>
+    <h2>Running now <span class="n" id="n-running"></span></h2>
+    <div id="running"></div>
+  </section>
+  <div class="grid">
+    <section>
+      <h2>Queue <span class="n" id="n-ready"></span></h2>
+      <div class="rows" id="ready"></div>
+      <h2 style="margin-top:6px">Waiting <span class="n" id="n-waiting"></span></h2>
+      <div class="rows" id="waiting"></div>
+    </section>
+    <section>
+      <h2>Needs you <span class="n" id="n-needs"></span></h2>
+      <div class="rows" id="needs"></div>
+    </section>
+  </div>
+  <section>
+    <h2>Recent runs <span class="n" id="n-recent"></span></h2>
+    <div id="recent"></div>
+  </section>
+  <section>
+    <div class="head"><h2>Worktrees</h2><span class="spacer"></span><span class="msg" id="wt-msg"></span><button data-do="check-worktrees">Check worktrees</button></div>
+    <div id="worktrees"><div class="empty">Failed and stopped runs keep their worktree for inspection, and each holds its own installed dependencies (often 1–2 GB). Check to see what can go; removing one always keeps its branch.</div></div>
+  </section>
+  <section>
+    <h2>Usage <span class="n">last 14 days, total tokens including cache reads</span></h2>
+    <div class="kpis" id="kpis"></div>
+    <div class="bars" id="bars"></div>
+    <div class="grid">
+      <div><h2 style="margin-bottom:6px">By complexity</h2><div id="by-complexity"></div></div>
+      <div><h2 style="margin-bottom:6px">Top tickets <span class="n" id="n-tickets"></span></h2><div id="by-ticket"></div></div>
+    </div>
+  </section>
+  <section><h2>Model / complexity comparison</h2><div id="cohorts"></div></section>
+  <section>
+    <h2>Settings</h2>
+    <div id="settings"></div>
+  </section>
+  <dialog id="agent-detail" style="width:min(1100px,94vw);max-height:90vh;background:var(--bg,#fff);color:inherit;border:1px solid #888;border-radius:12px">
+    <div class="head"><h2 id="agent-heading">Agent activity</h2><span class="spacer"></span><button data-do="close-agent">Close</button></div>
+    <div id="agent-meta" class="stats"></div>
+    <div class="bar-row"><button data-do="refresh-agent">Refresh files</button><button data-do="agent-diff">Changes</button><label>Artifact <select id="agent-files"></select></label><button data-do="agent-open">Open</button><label><input id="agent-chat" type="checkbox" checked> Readable chat</label><button data-do="agent-more" id="agent-more" disabled>Load more</button></div>
+    <p class="faint small">Chat includes the prompt, assistant messages and tool activity. Code snippets and tool details start collapsed; click to expand. Large files are paged. Changes include committed and uncommitted tracked files; status logs list new files.</p>
+    <div id="agent-content" class="agent-content" role="region" aria-label="Agent conversation"></div>
+  </dialog>
+</main>
+<script>
+// Follow BanKan's theme: this page is same-origin with the app around it.
+function syncTheme() {
+  try {
+    const t = window.parent.document.documentElement.getAttribute("data-theme");
+    if (t) document.documentElement.setAttribute("data-theme", t);
+    else document.documentElement.removeAttribute("data-theme");
+  } catch {}
+}
+syncTheme();
+try { new MutationObserver(syncTheme).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); } catch {}
+
+const $ = (id) => document.getElementById(id);
+// Resolve correctly even when a bookmark or host omits the trailing slash.
+const apiUrl = path => new URL(path, location.pathname.startsWith('/plugins/runner') ? new URL('/plugins/runner/', location.origin) : new URL('./', location.href)).href;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const tok = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n ?? 0));
+const usd = (n) => (n == null ? "–" : "$" + n.toFixed(2));
+const idLink = (id) => `<a class="id" href="/t/${esc(id)}" target="_top">${esc(id)}</a>`;
+const ago = (iso) => {
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  if (s < 60) return Math.round(s) + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m " + String(Math.round(s % 60)).padStart(2, "0") + "s";
+  return Math.floor(s / 3600) + "h " + Math.round((s % 3600) / 60) + "m";
+};
+const OUTCOME = { worktree_failed: ["bad", "worktree failed"], setup_failed: ["bad", "setup failed"], validation_failed: ["bad", "checks failed"], success: ["ok", "done"], failed: ["bad", "failed"], error: ["bad", "error"], blocked: ["warn", "blocked"], returned: ["warn", "needs you"], no_changes: ["ok", "already done"], rate_limited: ["warn", "limit"], aborted: ["warn", "stopped"] };
+
+const expandedLists = new Set();
+const visibleItems = (items, id) => expandedLists.has(id) ? items : items.slice(0, 10);
+function listToggle(id, count) {
+  return count > 10 ? `<div class="bar-row"><button data-do="toggle-list" data-list="${id}" aria-controls="${id}" aria-expanded="${expandedLists.has(id)}">${expandedLists.has(id) ? 'Show less' : `Show more (${count - 10})`}</button></div>` : '';
+}
+function rows(list, el, empty) {
+  $(el).innerHTML = list.length
+    ? visibleItems(list, el).map((e) => `<div class="row">${idLink(e.id)}<span class="title">${esc(e.title)}</span>
+        <span>${e.complexity ? `<span class="chip">${esc(e.tier !== e.complexity ? e.complexity + "→" + e.tier : e.complexity)}</span>` : ""}</span>
+        ${e.reasons?.length ? `<span class="why">${esc(e.reasons.join(" · "))}</span>` : ""}</div>`).join("")
+    : `<div class="empty">${empty}</div>`;
+  $(el).insertAdjacentHTML("beforeend", listToggle(el, list.length));
+}
+
+let data = null;
+function render() {
+  if (!data) return;
+  const { state, schedule: s, running, recent, usage, rate } = data;
+  const paused = state.paused;
+  const projects = data.projects;
+  const playing = projects.filter((p) => p.playing).length;
+  $("status").textContent = paused ? "paused" : s?.hold ? "holding" : running.length ? `${running.length} running` : playing ? "idle" : "all stopped";
+  $("status").className = "chip " + (paused || s?.hold ? "warn" : playing || running.length ? "ok" : "");
+  $("projects").innerHTML = projects.length
+    ? projects
+        .map((p) => {
+          const comps = Object.entries(p.components);
+          const where = [p.repo, ...comps.map(([c, path]) => `${c}: ${path}`)].filter(Boolean).join(" · ") + (p.component_field ? ` · by ${p.component_field}` : "");
+          return `<div class="proj${p.playing ? " on" : ""}"><span class="key">${esc(p.key)}</span>
+            <span class="where mono faint" title="${esc(where)}">${esc(where)} <span class="faint">(${esc(p.main)}${p.merge?.mode ? `, ${p.merge.mode === "pr" ? "PR" : "merge"} → ${esc(p.merge.target ?? p.main)}` : ""}${p.workers ? `, max ${p.workers}` : ""})</span></span>
+            <span class="st">${p.playing ? "playing" : p.running ? `stopping, ${p.running} finishing` : "stopped"}</span>
+            <span class="acts"><button data-do="edit-project" data-key="${esc(p.key)}">Edit</button>
+            <button class="${p.playing ? "" : "primary"}" data-key="${esc(p.key)}" data-action="${p.playing ? "stop" : "play"}">${p.playing ? "■ Stop" : "▶ Play"}</button></span></div>`;
+        })
+        .join("")
+    : `<div class="empty">No projects yet. Add one to choose which repo its tickets run in.</div>`;
+  $("updated").textContent = s?.at ? "checked " + ago(s.at) + " ago" : "";
+
+  const banners = [];
+  if (!s) banners.push(`<div class="banner">Starting up…</div>`);
+  if (s?.error) banners.push(`<div class="banner err">Last check failed: ${esc(s.error)}</div>`);
+  if (projects.length && !playing && !running.length) banners.push(`<div class="banner">Every project is stopped, so nothing runs. Press Play on a project to start working its Todo tickets.</div>`);
+  if (s?.hold) banners.push(`<div class="banner warn">Not starting new runs: ${esc(s.hold)}. Running agents finish their current ticket. <button id="resume">Resume now</button></div>`);
+  if (rate?.unifiedWindows) {
+    const w = Object.entries(rate.unifiedWindows).map(([k, v]) => `${k.replace("_", "-")} ${Math.round(v.utilization * 100)}%`).join(" · ");
+    banners.push(`<div class="faint small">Claude usage when last reported: ${esc(w)}</div>`);
+  }
+  $("banners").innerHTML = banners.join("");
+
+  $("n-running").textContent = running.length;
+  $("running").innerHTML = running.length
+    ? visibleItems(running, "running").map((r) => `<div class="run"><div class="top"><span class="dot"></span>${idLink(r.id)}${r.run_id ? `<button data-do="open-agent" data-run="${esc(r.run_id)}">View agent</button>` : ""}<strong class="title">${esc(r.title)}</strong></div>
+        <div class="stats"><span>${esc(r.model)}${r.attempt > 1 ? ` · attempt ${r.attempt}` : ""}</span><span>${esc(r.phase)}</span><span>${ago(r.started)}</span><span>${r.assistant_messages ?? 0} observed messages</span><span>${tok(r.tokens)} total tokens</span><span>${tok(r.cache_read)} cache reads</span>${r.branch ? `<span class="mono">${esc(r.branch)}</span>` : ""}</div>
+        ${r.last ? `<div class="last">${esc(r.last)}</div>` : ""}</div>`).join("")
+    : `<div class="empty">Nothing running.</div>`;
+  $("running").insertAdjacentHTML("beforeend", listToggle("running", running.length));
+
+  $("n-ready").textContent = s?.ready?.length ?? 0;
+  $("n-waiting").textContent = s?.waiting?.length ?? 0;
+  $("n-needs").textContent = s?.needs_you?.length ?? 0;
+  rows(s?.ready ?? [], "ready", "Nothing ready. Move tickets to Todo and press Play on the project.");
+  rows(s?.waiting ?? [], "waiting", "Nothing waiting.");
+  rows(s?.needs_you ?? [], "needs", "Nothing needs you.");
+
+  $("n-recent").textContent = recent.length;
+  $("n-tickets").textContent = usage.per_ticket.length;
+  $("recent").innerHTML = recent.length
+    ? `<table><tr><th>Ticket</th><th>Outcome</th><th>Model</th><th class="r">Messages</th><th class="r">Total tokens</th><th>Validation</th><th>Context first → growth</th><th class="r">Est. cost</th><th class="r">Time</th><th>When</th></tr>
+      ${visibleItems(recent, "recent").map((r) => {
+        const [cls, label] = OUTCOME[r.outcome] ?? ["", r.outcome];
+        return `<tr><td>${idLink(r.ticket)}${r.run_id ? ` <button data-do="open-agent" data-run="${esc(r.run_id)}">Activity</button>` : ""}</td><td><span class="chip ${cls}" title="${esc(r.reason ?? "")}">${label}</span></td><td>${esc(r.model ?? "")}${r.attempt > 1 ? ` (${r.attempt})` : ""}</td>
+          <td class="r">${r.assistant_messages ?? "–"}</td><td class="r">${tok((r.usage?.input ?? 0) + (r.usage?.output ?? 0) + (r.usage?.cache_write ?? 0) + (r.usage?.cache_read ?? 0))}</td><td>${esc(r.validation?.status ?? "legacy")} · ${r.repairs ?? 0} repairs</td><td>${r.first_context_tokens == null ? "–" : tok(r.first_context_tokens) + " → " + tok(r.context_growth_tokens)}</td><td class="r">${usd(r.cost_usd)}</td>
+          <td class="r">${Math.round((r.duration_ms ?? 0) / 60000)}m</td><td class="faint">${ago(r.started)} ago</td></tr>`;
+      }).join("")}</table>`
+    : `<div class="empty">No runs yet.</div>`;
+  $("recent").insertAdjacentHTML("beforeend", listToggle("recent", recent.length));
+
+  $("cohorts").innerHTML = (usage.cohorts ?? []).length ? `<table><tr><th>Model / size</th><th>Success</th><th>Tokens / success*</th><th>Avg first context</th><th>Avg growth</th><th>Failed checks / repairs</th></tr>${usage.cohorts.map(c => `<tr><td>${esc(c.model)} / ${esc(c.complexity)}</td><td>${c.success}/${c.runs}</td><td>${c.success ? tok(c.tokens / c.success) : "–"}</td><td>${c.context_samples ? tok(c.first_context_tokens / c.context_samples) : "–"}</td><td>${c.context_samples ? tok(c.context_growth_tokens / c.context_samples) : "–"}</td><td>${c.validation_failures} / ${c.repairs}</td></tr>`).join("")}</table><p class="faint small">*Includes failed attempts and repairs. Observed messages are not an authoritative API request count. First context is the first response's input footprint, after any initial tool discovery.</p>` : `<div class="empty">No comparison data yet.</div>`;
+  const days = usage.per_day;
+  const max = Math.max(1, ...days.map((d) => d.tokens + d.cache_read));
+  const sum = (k) => days.reduce((a, d) => a + d[k], 0);
+  $("kpis").innerHTML = [
+    [tok(usage.today_total_tokens), "today, total tokens"],
+    [tok(sum("tokens") + sum("cache_read")), "14 days, total tokens"],
+    [sum("runs"), "runs"],
+    [usd(sum("cost_usd")), "API-equivalent"],
+    [Math.round(usage.cache_read_share * 100) + "%", "of all tokens were cache reads"],
+  ].map(([v, k]) => `<div class="kpi"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+  $("bars").innerHTML = days.map((d) => `<div class="bar" title="${d.day}: ${tok(d.tokens + d.cache_read)} total tokens, ${d.runs} runs"><div class="fill" style="height:${((d.tokens + d.cache_read) / max) * 100}%"></div><div class="lbl">${d.day.slice(8)}</div></div>`).join("");
+  $("by-complexity").innerHTML = usage.per_complexity.length
+    ? `<table><tr><th>Size</th><th class="r">Runs</th><th class="r">Succeeded</th><th class="r">Avg tokens</th><th class="r">Avg cost</th></tr>${usage.per_complexity.map((c) => `<tr><td>${esc(c.complexity)}</td><td class="r">${c.runs}</td><td class="r">${Math.round((c.success / c.runs) * 100)}%</td><td class="r">${tok(c.tokens / c.runs)}</td><td class="r">${usd(c.cost_usd / c.runs)}</td></tr>`).join("")}</table>`
+    : `<div class="empty">No runs yet.</div>`;
+  $("by-ticket").innerHTML = usage.per_ticket.length
+    ? `<table><tr><th>Ticket</th><th class="r">Runs</th><th class="r">Total tokens</th><th>Success / repairs</th></tr>${visibleItems(usage.per_ticket, "by-ticket").map((t) => `<tr><td>${idLink(t.ticket)} <span class="faint">${esc(t.title)}</span></td><td class="r">${t.runs}</td><td class="r">${tok(t.tokens)}</td><td>${t.success ?? 0} / ${t.repairs ?? 0}</td></tr>`).join("")}</table>`
+    : `<div class="empty">No runs yet.</div>`;
+  $("by-ticket").insertAdjacentHTML("beforeend", listToggle("by-ticket", usage.per_ticket.length));
+}
+
+async function load() {
+  try {
+    const res = await fetch(apiUrl("api/state"));
+    data = await res.json();
+    render();
+    if (worktreeChecking) await pollWorktrees();
+    if (!$("settings").innerHTML) renderSettings();
+  } catch {}
+}
+
+async function send(method, path, body) {
+  const res = await fetch(apiUrl(path), { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error ?? `HTTP ${res.status}`);
+  return out;
+}
+
+// --- worktrees --------------------------------------------------------------
+// Loaded on demand: sizing folders full of node_modules takes a few seconds.
+
+const WT_KIND = {
+  safe: ["ok", "can go", "Clean, and nothing to lose: no uncommitted changes, and its commits are on main or its ticket is closed. The branch stays."],
+  missing: ["ok", "folder gone", "Git still lists it, but the folder is already deleted."],
+  unmerged: ["warn", "unmerged", "Clean, with commits not on main and its ticket still open. Removing it keeps the branch."],
+  dirty: ["warn", "uncommitted", "Has uncommitted changes. Removing it commits them to its branch first."],
+  running: ["", "in use", "A run is working in it now."],
+};
+const size = (kb) => kb == null ? "–" : kb > 1048576 ? `${(kb / 1048576).toFixed(1)} GB` : `${Math.round(kb / 1024)} MB`;
+let worktreeList = [], mergedList = [], worktreeChecking = false;
+
+function receiveWorktrees(result) {
+  worktreeList = result.worktrees; mergedList = result.merged_branches;
+  worktreeChecking = result.checking;
+  $("wt-msg").className = result.error ? 'msg err' : 'msg';
+  $("wt-msg").textContent = result.error ?? (result.checking ? (result.stage === 'sizes' ? 'Measuring sizes…' : 'Checking…') : '');
+  $("worktrees").setAttribute('aria-busy', String(result.checking));
+  renderWorktrees();
+}
+async function pollWorktrees() { receiveWorktrees(await send('GET', 'api/worktrees')); }
+async function checkWorktrees() {
+  $("wt-msg").className = 'msg'; $("wt-msg").textContent = 'Checking…';
+  try { receiveWorktrees(await send('GET', 'api/worktrees?refresh=1')); }
+  catch (e) { $("wt-msg").className = 'msg err'; $("wt-msg").textContent = e.message; }
+}
+
+function renderWorktrees() {
+  const order = ["dirty", "unmerged", "safe", "missing", "running"];
+  const list = [...worktreeList].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || (a.ticket ?? "").localeCompare(b.ticket ?? ""));
+  const safe = list.filter((w) => w.kind === "safe" || w.kind === "missing");
+  const total = (ws) => ws.some(w => w.exists && w.size_kb == null) ? "size pending" : size(ws.reduce((n, w) => n + (w.size_kb ?? 0), 0));
+  const branches = mergedList.length ? ` and ${mergedList.length} merged branch${mergedList.length === 1 ? "" : "es"}` : "";
+  if (!list.length && !mergedList.length) { $("worktrees").innerHTML = `<div class="empty">${worktreeChecking ? "Loading worktrees…" : "No leftover worktrees or merged branches."}</div>`; return; }
+  $("worktrees").innerHTML = `
+    <div class="bar-row">${safe.length || mergedList.length ? `<button class="primary" data-do="clean-worktrees">Clean up ${safe.length} worktree${safe.length === 1 ? "" : "s"}${branches} (frees ${total(safe)})</button>` : `<span class="muted">Nothing to clean up.</span>`}
+      <span class="faint small">${list.length} worktrees, ${total(list)} in all. Removing a worktree commits any leftover changes to its branch first; a branch is deleted only once main has it.</span></div>
+    <table><tr><th>Ticket</th><th>State</th><th>Branch</th><th class="r">Size</th><th></th></tr>
+    ${visibleItems(list, "worktrees").map((w) => {
+      const [cls, label, why] = WT_KIND[w.kind];
+      const detail = (w.kind === "dirty" ? ` · ${w.dirty} files` : w.kind === "safe" && w.dirty ? ` · ${w.dirty} leftover files after the merge, not kept` : w.unmerged ? ` · ${w.unmerged} commits` : "")
+        + (w.missing_files ? ` · ${w.missing_files} tracked files missing (an interrupted checkout; the branch still has them)` : "");
+      const act = w.kind === "unmerged" ? `<button data-do="remove-worktree" data-path="${esc(w.path)}">Remove</button>`
+        : w.kind === "dirty" ? `<button data-do="remove-worktree" data-path="${esc(w.path)}">Save to branch and remove</button>` : "";
+      return `<tr><td>${w.ticket ? idLink(w.ticket) : "–"}${w.ticket_status ? ` <span class="faint">${esc(w.ticket_status)}</span>` : ""}</td>
+        <td><span class="chip ${cls}" title="${esc(why)}">${label}</span><span class="faint">${detail}</span></td>
+        <td class="mono" title="${esc(w.path)}">${esc(w.branch ?? "(detached)")}</td><td class="r">${size(w.size_kb)}</td><td>${act}</td></tr>`;
+    }).join("")}</table>${listToggle("worktrees", list.length)}`;
+}
+
+async function cleanWorktrees(body) {
+  $("wt-msg").className = "msg"; $("wt-msg").textContent = "Removing…";
+  try {
+    const { removed, failed, branches_deleted } = await send("POST", "api/worktrees/clean", body);
+    await checkWorktrees();
+    const freed = removed.reduce((n, r) => n + (r.freed_kb ?? 0), 0);
+    $("wt-msg").className = failed.length ? "msg err" : "msg ok";
+    const saved = removed.filter((r) => r.saved_files).length, gone = (branches_deleted?.length ?? 0) + removed.filter((r) => r.branch_deleted).length;
+    $("wt-msg").textContent = `Removed ${removed.length} worktree${removed.length === 1 ? "" : "s"}${freed ? `, freed ${size(freed)}` : ""}${saved ? `; saved work from ${saved} to its branch` : ""}${gone ? `; deleted ${gone} merged branch${gone === 1 ? "" : "es"}` : ""}.` + (failed.length ? ` ${failed.length} failed: ${failed.map((f) => f.error).join("; ")}` : "");
+  } catch (e) { $("wt-msg").className = "msg err"; $("wt-msg").textContent = e.message; }
+}
+
+// --- project form ---------------------------------------------------------
+// Rendered on demand into #project-form, which the 2-second refresh never touches.
+
+async function openProjectForm(key) {
+  const p = key ? data.projects.find((x) => x.key === key) : null;
+  let options = "";
+  if (!p) {
+    // BanKan's own API is on the same origin as this page.
+    const all = await fetch("/api/projects").then((r) => r.json()).catch(() => []);
+    const free = all.filter((x) => !data.projects.some((c) => c.key === x.key));
+    if (!free.length) {
+      $("project-form").innerHTML = `<div class="bar-row"><span class="muted">Every BanKan project is already set up here.</span><span class="spacer"></span><button data-do="close-project">Close</button></div>`;
+      return;
+    }
+    options = free.map((x) => `<option value="${esc(x.key)}">${esc(x.key)} · ${esc(x.name)}</option>`).join("");
+  }
+  const comps = p ? Object.entries(p.components).map(([c, path]) => `${c} = ${path}`).join("\n") : "";
+  $("project-form").innerHTML = `
+    <h2>${p ? `Edit ${esc(p.key)}` : "Add a project"}</h2>
+    <div class="fields">
+      ${p ? "" : `<label class="f">Project<select id="pf-key">${options}</select></label>`}
+      <label class="f wide">Repo folder<input id="pf-repo" class="mono" placeholder="~/code/my-repo" value="${esc(p?.repo ?? "")}" />
+        <span class="hint">The git checkout tickets run in. Each run gets its own worktree, so your working copy isn't touched.</span></label>
+      <label class="f">Main branch<input id="pf-main" class="mono" value="${esc(p?.main ?? "main")}" /><span class="hint">New branches start here.</span></label>
+      <label class="f">Max workers<input id="pf-workers" type="number" min="1" max="20" placeholder="no extra limit" value="${esc(p?.workers ?? "")}" /><span class="hint">Runs at once in this project.</span></label>
+      <label class="f">When a run passes<select id="pf-merge-mode">
+          <option value=""${p?.merge?.mode ? "" : " selected"}>Stop at review</option>
+          <option value="merge"${p?.merge?.mode === "merge" ? " selected" : ""}>Merge into target branch</option>
+          <option value="pr"${p?.merge?.mode === "pr" ? " selected" : ""}>Open a pull request</option>
+        </select><span class="hint">Merging moves the ticket to Done; a pull request leaves it in review until you merge.</span></label>
+      <label class="f">Target branch<input id="pf-merge-target" class="mono" placeholder="the main branch" value="${esc(p?.merge?.target ?? "")}" /><span class="hint">Merges and pull requests go here, and new branches start from it.</span></label>
+      <label class="f">Remote<input id="pf-merge-remote" class="mono" placeholder="origin" value="${esc(p?.merge?.remote ?? "")}" /><span class="hint">Pull requests only.</span></label>
+      <label class="f">Conflicts<select id="pf-merge-resolve">
+          <option value="agent"${p?.merge?.resolve_conflicts === false ? "" : " selected"}>An agent resolves them</option>
+          <option value="stop"${p?.merge?.resolve_conflicts === false ? " selected" : ""}>Stop at review</option>
+        </select><span class="hint">Merging only. Resolved merges are validated again before the target moves.</span></label>
+      <label class="f">Worktrees<select id="pf-worktrees">
+          <option value=""${p?.worktrees === "beside" ? "" : " selected"}>In the Runner's folder</option>
+          <option value="beside"${p?.worktrees === "beside" ? " selected" : ""}>Beside the repo</option>
+        </select><span class="hint">Beside the repo (in <code>.worktrees</code> next to it) keeps paths the repo's docs give relative to it, like <code>../../docs-repo</code>, working in runs.</span></label>
+      <label class="f wide">Components (optional)<textarea id="pf-comps" rows="4" placeholder="apps = ~/code/apps&#10;api = ~/code/api">${esc(comps)}</textarea>
+        <span class="hint">For a project spread over several repos: one <code>name = folder</code> per line. Leave the repo folder above blank if every ticket belongs to one of these.</span></label>
+      <label class="f wide">Workflow (JSON)<textarea id="pf-workflow" rows="8" class="mono">${esc(JSON.stringify(p?.workflow ?? {}, null, 2))}</textarea><span class="hint">Setup, validation and repair settings. Commands use argv arrays, cwd relative to the worktree, timeout_seconds and optional env. See Runner README.</span></label>
+      <label class="f wide">Component workflow overrides (JSON)<textarea id="pf-overrides" rows="4" class="mono">${esc(JSON.stringify(p?.component_workflows ?? {}, null, 2))}</textarea></label>
+      <label class="f">Component field (optional)<input id="pf-field" placeholder="the ticket's component" value="${esc(p?.component_field ?? "")}" />
+        <span class="hint">A custom field whose value picks the component, e.g. <code>Repo</code>. Blank: the ticket's own component.</span></label>
+    </div>
+    <div class="bar-row">
+      <button class="primary" data-do="save-project" data-key="${esc(p?.key ?? "")}">${p ? "Save" : "Add project"}</button>
+      <button data-do="close-project">Cancel</button>
+      <span class="msg" id="pf-msg"></span>
+      <span class="spacer"></span>
+      ${p ? `<button data-do="remove-project" data-key="${esc(p.key)}">Remove from Runner</button>` : ""}
+    </div>`;
+  $("pf-repo").focus();
+}
+
+function mergeInput() {
+  const mode = $("pf-merge-mode").value;
+  if (!mode) return null;
+  const out = { mode, resolve_conflicts: $("pf-merge-resolve").value !== "stop" };
+  if ($("pf-merge-target").value.trim()) out.target = $("pf-merge-target").value.trim();
+  if ($("pf-merge-remote").value.trim()) out.remote = $("pf-merge-remote").value.trim();
+  return out;
+}
+
+async function saveProject(key) {
+  key = key || $("pf-key").value;
+  const components = {};
+  for (const line of $("pf-comps").value.split("\n")) {
+    const i = line.indexOf("=");
+    if (i > 0) components[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  $("pf-msg").className = "msg";
+  $("pf-msg").textContent = "Checking…";
+  try {
+    await send("PUT", `api/config/projects/${key}`, { repo: $("pf-repo").value, main: $("pf-main").value, workers: $("pf-workers").value || null, components, component_field: $("pf-field").value, workflow: JSON.parse($("pf-workflow").value), component_workflows: JSON.parse($("pf-overrides").value), merge: mergeInput(), worktrees: $("pf-worktrees").value });
+    $("project-form").innerHTML = "";
+    load();
+  } catch (e) {
+    $("pf-msg").className = "msg err";
+    $("pf-msg").textContent = e.message;
+  }
+}
+
+async function removeProject(key) {
+  if (!confirm(`Remove ${key} from the Runner? Its tickets stay in BanKan; it just won't run them. Running agents finish their ticket.`)) return;
+  try {
+    await send("DELETE", `api/config/projects/${key}`);
+    $("project-form").innerHTML = "";
+    load();
+  } catch (e) {
+    $("pf-msg").className = "msg err";
+    $("pf-msg").textContent = e.message;
+  }
+}
+
+// --- settings form --------------------------------------------------------
+// Rendered once (and after saving), so a refresh never wipes what you're typing.
+
+const MODELS = ["haiku", "sonnet", "opus", "fable"];
+
+function renderSettings() {
+  const st = data.settings;
+  const sizes = Object.keys(st.complexity);
+  const modelSelect = (id, value) => {
+    const opts = MODELS.includes(value) || !value ? MODELS : [...MODELS, value];
+    return `<select id="${id}">${opts.map((m) => `<option ${m === value ? "selected" : ""}>${m}</option>`).join("")}</select>`;
+  };
+  $("settings").innerHTML = `
+    <div class="form" style="border:0;padding:0">
+      <div class="fields">
+        <label class="f">Workers<input id="s-workers" type="number" min="1" max="20" value="${st.workers}" /><span class="hint">Agents at once, across all projects.</span></label>
+        <label class="f">Workers per component<input id="s-per" type="number" min="1" max="20" value="${st.per_component}" /><span class="hint">Agents at once in one repo.</span></label>
+        <label class="f">Max minutes per run<input id="s-mins" type="number" min="5" max="600" value="${st.max_minutes}" /><span class="hint">A run is stopped after this.</span></label>
+        <label class="f">Pause above usage (%)<input id="s-util" type="number" min="1" max="100" placeholder="only at hard limits" value="${st.pause_above_utilization == null ? "" : Math.round(st.pause_above_utilization * 100)}" />
+          <span class="hint">Stop starting runs when a Claude usage window is this full. Blank: only at hard limits.</span></label>
+        <label class="f">Daily token cap<input id="s-cap" type="number" min="1000" placeholder="no cap" value="${st.daily_token_cap ?? ""}" /><span class="hint">Tokens per day, excluding cache reads.</span></label>
+        <label class="f">Default size<select id="s-default">${sizes.map((x) => `<option ${x === st.default_complexity ? "selected" : ""}>${x}</option>`).join("")}</select><span class="hint">For tickets without a Complexity.</span></label>
+      </div>
+      <div>
+        <h2 style="margin-bottom:6px">Worker sessions</h2>
+        <div class="fields">
+          <label class="f wide"><span><input type="checkbox" id="s-project-only" ${st.session?.project_only ? "checked" : ""} /> Project-only sessions</span>
+            <span class="hint">Workers load only BanKan's MCP server and the repo's own settings, skills and agents, not your personal connectors, skills and plugins. About half the context on every turn. Tool lists are in <code>config.json</code> under <code>session</code>.</span></label>
+          <label class="f">Bash output limit (characters)<input id="s-bash-max" type="number" min="1000" max="500000" placeholder="Claude's default" value="${st.session?.bash_max_output ?? ""}" />
+            <span class="hint">Longer command output is saved to a file; the agent sees a preview and reads what it needs.</span></label>
+        </div>
+      </div>
+      <div>
+        <h2 style="margin-bottom:6px">Models by size</h2>
+        <table class="sizes"><tr><th>Size</th><th>Runs?</th><th>Model</th><th>Max turns</th><th>If it fails, retry as</th></tr>
+        ${sizes.map((x) => {
+          const c = st.complexity[x];
+          return `<tr><td><strong>${x}</strong></td><td><input type="checkbox" id="s-on-${x}" ${c ? "checked" : ""} /></td>
+            <td>${modelSelect(`s-model-${x}`, c?.model ?? "sonnet")}</td>
+            <td><input id="s-turns-${x}" type="number" min="1" max="1000" value="${c?.max_turns ?? 60}" /></td>
+            <td><select id="s-retry-${x}"><option value="">don't retry</option>${sizes.filter((y) => y !== x).map((y) => `<option ${c?.retry === y ? "selected" : ""}>${y}</option>`).join("")}</select></td></tr>`;
+        }).join("")}
+        </table>
+        <div class="faint small" style="margin-top:6px">A size that doesn't run (like XL) is flagged under Needs you, to be split.</div>
+      </div>
+      <div class="bar-row"><button class="primary" data-do="save-settings">Save settings</button><button data-do="reset-settings">Discard changes</button><span class="msg" id="s-msg"></span></div>
+    </div>`;
+}
+
+async function saveSettings() {
+  const sizes = Object.keys(data.settings.complexity);
+  const v = (id) => $(id).value;
+  const body = {
+    workers: v("s-workers"),
+    per_component: v("s-per"),
+    max_minutes: v("s-mins"),
+    pause_above_utilization: v("s-util") === "" ? null : v("s-util"),
+    daily_token_cap: v("s-cap") === "" ? null : v("s-cap"),
+    default_complexity: v("s-default"),
+    session: { project_only: $("s-project-only").checked, bash_max_output: v("s-bash-max") === "" ? null : v("s-bash-max") },
+    complexity: Object.fromEntries(sizes.map((x) => [x, { enabled: $(`s-on-${x}`).checked, model: v(`s-model-${x}`), max_turns: v(`s-turns-${x}`), retry: v(`s-retry-${x}`) || null }])),
+  };
+  try {
+    await send("PUT", "api/config/settings", body);
+    await load();
+    renderSettings();
+    $("s-msg").className = "msg ok";
+    $("s-msg").textContent = "Saved.";
+  } catch (e) {
+    $("s-msg").className = "msg err";
+    $("s-msg").textContent = e.message;
+  }
+}
+
+let agentView = { id: null, file: null, offset: 0, generation: 0, remainder: '' };
+// Transcript HTML is generated only from escaped text; agent-authored HTML is never interpreted.
+function chatInline(text) {
+  return String(text).split(/(`[^`\n]+`)/g).map(part => part.startsWith('`') && part.endsWith('`')
+    ? `<code>${esc(part.slice(1, -1))}</code>`
+    : esc(part).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')).join('');
+}
+function chatCode(code, language = '') {
+  const lines = code.replace(/\n$/, '').split('\n').length;
+  return `<details class="chat-code"><summary>${esc(language.trim() || 'Code snippet')} · ${lines} ${lines === 1 ? 'line' : 'lines'} <span>Show code</span></summary><pre><code>${esc(code)}</code></pre></details>`;
+}
+function chatMarkdown(text) {
+  const lines = String(text ?? '').replace(/\r\n/g, '\n').split('\n');
+  let html = '', paragraph = [], list = null;
+  const flush = () => { if (paragraph.length) { html += `<p>${paragraph.map(chatInline).join('<br>')}</p>`; paragraph = []; } if (list) { html += `</${list}>`; list = null; } };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i], fence = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      flush(); const code = []; const marker = fence[1][0], width = fence[1].length;
+      for (i++; i < lines.length; i++) {
+        const close = /^\s{0,3}(`{3,}|~{3,})\s*$/.exec(lines[i]);
+        if (close && close[1][0] === marker && close[1].length >= width) break;
+        code.push(lines[i]);
+      }
+      html += chatCode(code.join('\n'), fence[2]); continue;
+    }
+    if (/^(?: {4}|\t)/.test(line)) {
+      flush(); const code = [line.replace(/^(?: {4}|\t)/, '')];
+      while (i + 1 < lines.length && /^(?: {4}|\t)/.test(lines[i + 1])) code.push(lines[++i].replace(/^(?: {4}|\t)/, ''));
+      html += chatCode(code.join('\n')); continue;
+    }
+    if (!line.trim()) { flush(); continue; }
+    const heading = /^#{1,6}\s+(.+)$/.exec(line);
+    if (heading) { flush(); html += `<h3>${chatInline(heading[1])}</h3>`; continue; }
+    const item = /^\s*(?:([-*+])|\d+[.)])\s+(.+)$/.exec(line);
+    if (item) {
+      if (paragraph.length) { html += `<p>${paragraph.map(chatInline).join('<br>')}</p>`; paragraph = []; }
+      const kind = item[1] ? 'ul' : 'ol';
+      if (list !== kind) { if (list) html += `</${list}>`; html += `<${kind}>`; list = kind; }
+      html += `<li>${chatInline(item[2])}</li>`; continue;
+    }
+    if (list) { html += `</${list}>`; list = null; }
+    paragraph.push(line);
+  }
+  flush(); return html;
+}
+function readableChat(text) {
+  const card = (role, body, kind = '') => `<article class="chat-message ${kind}"><header>${esc(role)}</header><div class="chat-body">${body}</div></article>`;
+  const tool = (label, body, failed = false) => `<details class="chat-tool${failed ? ' chat-failed' : ''}"><summary>${esc(label)}${failed ? ' · Failed' : ''}</summary>${chatMarkdown(body)}</details>`;
+  return text.split('\n').filter(Boolean).map(line => {
+    let m; try { m = JSON.parse(line); } catch { return card('Activity', chatMarkdown(line)); }
+    const content = m.message?.content;
+    if (m.type === 'assistant' || m.type === 'user') {
+      const blocks = typeof content === 'string' ? [{ type: 'text', text: content }] : Array.isArray(content) ? content : [];
+      const body = blocks.map(c => {
+        if (c.type === 'text') return chatMarkdown(c.text);
+        if (c.type === 'tool_use') return tool(`Tool · ${c.name ?? 'Unknown'}`, '```json\n' + JSON.stringify(c.input ?? {}, null, 2) + '\n```');
+        if (c.type === 'tool_result') return tool('Tool result', typeof c.content === 'string' ? c.content : (c.content ?? []).map(b => b.text ?? `[${b.type ?? 'attachment'}]`).join('\n'), c.is_error);
+        if (c.type === 'image') return '<p class="faint">Image attachment</p>';
+        return '';
+      }).join('');
+      const onlyTools = blocks.length && blocks.every(c => c.type === 'tool_result');
+      return body ? card(onlyTools ? 'Tool result' : m.type === 'assistant' ? 'Agent' : 'You', body, onlyTools ? 'chat-tools' : m.type === 'assistant' ? 'chat-agent' : 'chat-user') : '';
+    }
+    if (m.type === 'result') return card('Session result', chatMarkdown(m.result || m.subtype || 'Finished'), 'chat-result');
+    if (m.type === 'system') return `<div class="chat-system">${esc(m.subtype === 'init' ? 'Session started' : m.subtype ?? 'System event')}</div>`;
+    return '';
+  }).join('');
+}
+async function agentRequest(path) {
+  const res = await fetch(apiUrl(`api/runs/${agentView.id}${path}`));
+  const value = await res.json();
+  if (!res.ok) throw new Error(value.error ?? 'Unable to load agent');
+  return value;
+}
+async function openAgent(id) {
+  agentView = { id, file: null, offset: 0, generation: agentView.generation + 1, remainder: '' };
+  $("agent-detail").showModal();
+  $("agent-content").textContent = 'Loading…';
+  try {
+    await refreshAgent();
+    const file = Array.from($("agent-files").options).reverse().find(o => /^session-.*\.jsonl$/.test(o.value));
+    if (file) { $("agent-files").value = file.value; await readAgentFile(false); }
+    else $("agent-content").textContent = 'No transcript yet. Setup and logs are available in the artifact selector.';
+  } catch (e) { $("agent-content").textContent = e.message; }
+}
+async function refreshAgent() {
+  const generation = agentView.generation;
+  const d = await agentRequest('');
+  if (generation !== agentView.generation) return;
+  $("agent-heading").textContent = `${d.run?.ticket ?? d.run?.id ?? 'Run'} · ${d.running ? 'running' : 'history'}`;
+  $("agent-meta").textContent = [d.run?.phase ?? d.run?.outcome, d.run?.branch, d.run?.reason].filter(Boolean).join(' · ');
+  const selected = $("agent-files").value;
+  $("agent-files").innerHTML = d.files.map(f => `<option value="${esc(f.name)}">${esc(f.name)} (${f.bytes} bytes)</option>`).join('');
+  if (d.files.some(f => f.name === selected)) $("agent-files").value = selected;
+}
+async function readAgentFile(more) {
+  const name = more ? agentView.file : $("agent-files").value;
+  if (!name) return;
+  if (!more) { agentView.generation++; agentView.file = name; }
+  const requestGeneration = agentView.generation;
+  const offset = more ? agentView.offset : 0;
+  const d = await agentRequest(`/files/${encodeURIComponent(name)}?offset=${offset}`);
+  if (requestGeneration !== agentView.generation || agentView.file !== name || (more && offset !== agentView.offset)) return;
+  let display = d.text;
+  const readable = $("agent-chat").checked && /^session-.*\.jsonl$/.test(name);
+  if (readable) {
+    const combined = (more ? agentView.remainder : '') + d.text;
+    const active = (data.running ?? []).some(r => r.run_id === agentView.id);
+    const end = d.more || active ? combined.lastIndexOf('\n') + 1 : combined.length;
+    display = readableChat(combined.slice(0, end));
+    agentView.remainder = combined.slice(end);
+  } else agentView.remainder = '';
+  const container = $("agent-content");
+  if (!more) container.replaceChildren();
+  container.classList.toggle('raw', !readable);
+  if (readable) container.insertAdjacentHTML('beforeend', display);
+  else container.appendChild(document.createTextNode(display));
+  agentView.file = name; agentView.offset = d.next_offset;
+  $("agent-more").disabled = !d.more;
+}
+async function agentAction(fn) { try { await fn(); } catch (e) { $("agent-content").textContent = e.message; } }
+document.addEventListener('change', e => {
+  if (e.target.id === 'agent-chat' && agentView.file) agentAction(() => readAgentFile(false));
+});
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const act = b.dataset.do;
+  if (act === 'toggle-list') {
+    const id = b.dataset.list;
+    if (expandedLists.has(id)) expandedLists.delete(id); else expandedLists.add(id);
+    if (id === "worktrees") renderWorktrees(); else render();
+    document.querySelector(`[data-do="toggle-list"][data-list="${id}"]`)?.focus();
+    return;
+  }
+  if (act === 'open-agent') return openAgent(b.dataset.run);
+  if (act === "check-worktrees") return checkWorktrees();
+  if (act === "clean-worktrees") return cleanWorktrees({});
+  if (act === "remove-worktree") {
+    if (!confirm(`Remove this worktree?\n\n${b.dataset.path}\n\nAny uncommitted changes are committed to its branch first. The branch and its commits stay.`)) return;
+    return cleanWorktrees({ paths: [b.dataset.path] });
+  }
+  if (act === 'close-agent') { agentView.generation++; return $("agent-detail").close(); }
+  if (act === 'refresh-agent') return agentAction(refreshAgent);
+  if (act === 'agent-open') return agentAction(() => readAgentFile(false));
+  if (act === 'agent-more') return agentAction(() => readAgentFile(true));
+  if (act === 'agent-diff') return agentAction(async () => {
+    const generation = ++agentView.generation;
+    const d = await agentRequest('/changes');
+    if (generation !== agentView.generation) return;
+    $("agent-content").classList.add("raw");
+    $("agent-content").textContent = d.text;
+    agentView.file = (data.running ?? []).some(r => r.run_id === agentView.id) ? 'live-changes.diff' : 'changes.diff';
+    agentView.offset = d.next_offset; $("agent-more").disabled = !d.more;
+  });
+  if (act === "add-project") return openProjectForm(null);
+  if (act === "edit-project") return openProjectForm(b.dataset.key);
+  if (act === "close-project") return ($("project-form").innerHTML = "");
+  if (act === "save-project") return saveProject(b.dataset.key);
+  if (act === "remove-project") return removeProject(b.dataset.key);
+  if (act === "save-settings") return saveSettings();
+  if (act === "reset-settings") return renderSettings();
+  if (b.dataset.action) await fetch(apiUrl(`api/projects/${b.dataset.key}/${b.dataset.action}`), { method: "POST" });
+  else if (b.id === "resume") await fetch(apiUrl("api/resume"), { method: "POST" });
+  else return;
+  load();
+});
+load();
+setInterval(load, 2000);
+setInterval(() => {
+  if ($("agent-detail").open && agentView.file && ((data?.running ?? []).some(r => r.run_id === agentView.id) || agentView.remainder)) agentAction(() => readAgentFile(true));
+}, 3000);
+setInterval(render, 1000); // keeps elapsed times ticking between polls
+</script>
+</body>
+</html>

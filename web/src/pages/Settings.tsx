@@ -9,6 +9,8 @@ export default function Settings() {
   const status = useQuery({ queryKey: ["status"], queryFn: api.status, refetchInterval: 15_000 });
   const config = useQuery({ queryKey: ["config"], queryFn: api.config });
   const archived = useQuery({ queryKey: ["projects", "archived"], queryFn: () => api.projects(true) });
+  const plugins = useQuery({ queryKey: ["plugins", "status"], queryFn: api.plugins, refetchInterval: 5_000 });
+  const restart = useMutation({ mutationFn: api.restartPlugin, onSuccess: () => toast("Restarting…") });
   const [cfg, setCfg] = useState<Config | null>(null);
   useEffect(() => {
     if (config.data && !cfg) setCfg(config.data);
@@ -100,6 +102,42 @@ export default function Settings() {
           Other MCP clients: run <code>bankan mcp</code> as a stdio server with the repo as its working directory. Slash commands in Claude Code:{" "}
           <code>/bankan:next</code>, <code>/bankan:wrap</code>, <code>/bankan:plan</code>.
         </p>
+      </section>
+
+      <section className="section">
+        <h2>Plugins</h2>
+        <p className="muted" style={{ margin: 0 }}>
+          Plugins live in <code>{s?.home ?? "~/.bankan"}/plugins/&lt;name&gt;/</code> with a <code>plugin.toml</code>. BanKan starts them with the daemon and restarts
+          them if they stop. Add or remove one, then restart BanKan.
+        </p>
+        {plugins.data?.plugins.length === 0 && <p className="faint small" style={{ margin: 0 }}>No plugins installed.</p>}
+        {plugins.data?.plugins.map((p) => (
+          <div key={p.name} className="col" style={{ gap: 4 }}>
+            <div className="row" style={{ gap: 8 }}>
+              <span className={`live-dot${p.state.running ? "" : " off"}`} />
+              <strong>{p.name}</strong>
+              <span className="faint small">{p.version}</span>
+              <span className="muted small ellipsis">{p.disabled ? "disabled" : p.state.running ? `running, pid ${p.state.pid}` : "stopped"}</span>
+              <span className="spacer" />
+              {!p.disabled && (
+                <button className="small" onClick={() => restart.mutate(p.name)}>
+                  Restart
+                </button>
+              )}
+            </div>
+            {p.description && <span className="muted small">{p.description}</span>}
+            <span className="faint small">
+              <code>{p.dir}</code>
+              {p.state.restarts > 0 && ` · restarted ${p.state.restarts}×`}
+            </span>
+            {p.state.last_error && !p.state.running && <div className="error">{p.state.last_error}</div>}
+          </div>
+        ))}
+        {plugins.data?.errors.map((e) => (
+          <div key={e} className="error">
+            {e}
+          </div>
+        ))}
       </section>
 
       {archived.data && archived.data.some((p) => p.archived) && (

@@ -11,6 +11,8 @@ data/
       tickets/<KEY>-<n>.md
       proposals/<KEY>-P<n>.md
       docs/<path>.md            nested folders allowed
+  plugins/
+    <name>/                     files a plugin owns, e.g. the Runner's run history (see PLUGINS.md)
 ```
 
 Every write goes to a temp file first (`.tmp-<name>`), which is then renamed into place, so a crash never leaves a half-written file behind.
@@ -90,6 +92,10 @@ order: 1500.0                # position within its column (lower = higher up)
 created: 2026-10-22T14:11:13Z
 updated: 2026-10-22T15:02:40Z
 closed: 2026-10-23T09:00:00Z # set when it enters a completed or canceled status
+lease:                       # only while a worker holds a claim (see PLUGINS.md)
+  holder: runner
+  expires: 2026-10-23T09:10:00Z
+  status: In Progress        # where the claim moved it; an expired lease moves it back to Todo from here
 comments:
 - id: 1
   author: claude

@@ -12,6 +12,11 @@ export default function TicketCard({ ticket: t, project, closed, overlay, draggi
         <span className="type-dot" style={{ background: type?.color ?? "var(--text-3)" }} title={t.type} />
         <span className="mono">{t.id}</span>
         <span className="spacer" />
+        {t.lease && (
+          <span className="claimed" title={`Claimed by ${t.lease.holder}`}>
+            <I.Bot size={13} />
+          </span>
+        )}
         <PriorityIcon priority={t.priority} />
         {t.assignee && <Avatar name={t.assignee} />}
       </div>

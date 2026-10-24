@@ -32,6 +32,8 @@ export type ProjectSummary = Project & { counts: Counts };
 
 export interface Link { url: string; title?: string }
 export interface Comment { id: number; author: string; at: string; body: string }
+/** Set while a worker (e.g. the Runner plugin) holds the ticket. */
+export interface Lease { holder: string; expires: string; status: string }
 
 export interface Ticket {
   id: string;
@@ -57,6 +59,7 @@ export interface Ticket {
   created: string;
   updated: string;
   closed?: string;
+  lease?: Lease;
   comments?: Comment[];
   description: string;
   // Only on GET /tickets/:id
@@ -88,6 +91,19 @@ export interface BackupConfig { enabled: boolean; interval_minutes: number; remo
 export interface Config { port: number; backup: BackupConfig }
 export interface BackupStatus { last_run?: string; last_commit?: string; last_push?: string; last_error?: string }
 export interface ServerStatus { version: string; home: string; data_dir: string; port: number; projects: number; backup: { config: BackupConfig; status: BackupStatus } }
+
+export interface PluginInfo {
+  name: string;
+  version: string;
+  description: string;
+  dir: string;
+  ui?: { tab: string; path: string };
+  events: string[];
+  fields: string[];
+  disabled: boolean;
+  state: { running: boolean; pid?: number; started?: string; restarts: number; last_error?: string };
+}
+export interface Plugins { plugins: PluginInfo[]; errors: string[] }
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
@@ -129,6 +145,8 @@ export const api = {
   saveConfig: ({ port, backup: b }: Config) =>
     req<Config>("PUT", "/config", { port, backup: { enabled: b.enabled, interval_minutes: b.interval_minutes, remote: b.remote ?? null, branch: b.branch } }),
   backup: () => req<BackupStatus>("POST", "/backup", {}),
+  plugins: () => req<Plugins>("GET", "/plugins"),
+  restartPlugin: (name: string) => req<unknown>("POST", `/plugins/${name}/restart`, {}),
 
   projects: (archived = false) => req<ProjectSummary[]>("GET", `/projects?archived=${archived}`),
   project: (key: string) => req<ProjectSummary>("GET", `/projects/${key}`),

@@ -1,0 +1,9 @@
+name = "runner"
+version = "0.1.0"
+description = "Runs Todo tickets with Claude Code: one fresh session and git worktree per ticket, in dependency order."
+# An absolute path to node, because the BanKan service starts with a bare PATH
+# (and fnm's node isn't in any standard folder). Update it if you change Node versions.
+command = ["/Users/brendon/.local/share/fnm/node-versions/v22.23.3/installation/bin/node", "runner.mjs", "serve"]
+events = ["ticket"]
+ui = { tab = "Runner", path = "/" }
+fields = ["Complexity", "Touches", "Agent runs", "Agent tokens"]

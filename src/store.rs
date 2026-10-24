@@ -809,6 +809,9 @@ impl Store {
                 Error::Invalid(format!("unknown status '{s}'. Valid: {}", p.statuses.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ")))
             })?;
             if st.name != t.status {
+                if st.category != Category::Started {
+                    t.lease = None;
+                }
                 t.status = st.name.clone();
                 t.order = Self::bottom_order(self.data(&p.key)?, &t.status);
             }
@@ -979,6 +982,7 @@ impl Store {
             created: t0,
             updated: t0,
             closed: None,
+            lease: None,
             comments: vec![],
             description: String::new(),
         };
@@ -1051,6 +1055,10 @@ impl Store {
         // Renumber the column if midpoints have become too close to distinguish.
         let needs_renumber = matches!((before, after), (Some(b), Some(a)) if (a - b).abs() < 1e-6);
 
+        if status.name != t.status && status.category != Category::Started {
+            // Moving a claimed ticket out of the started columns takes it away from its worker.
+            t.lease = None;
+        }
         t.status = status.name.clone();
         t.order = order;
         t.updated = now();
@@ -1137,6 +1145,103 @@ impl Store {
             self.put_proposal(p)?;
         }
         Ok(())
+    }
+
+    // --- claims -------------------------------------------------------------
+
+    /// Moves an unstarted ticket to `status` (the project's first started
+    /// status by default), assigns it to `holder` and gives them a lease. The
+    /// check and the write happen under the store's lock, so two workers can
+    /// never both claim the same ticket.
+    pub fn claim_ticket(&mut self, id: &str, holder: &str, lease: chrono::Duration, status: Option<&str>) -> Result<Ticket> {
+        let holder = holder.trim();
+        if holder.is_empty() {
+            return invalid("holder is required");
+        }
+        let mut t = self.get_ticket(id)?;
+        let data = self.data(&project_of_id(&t.id))?;
+        let p = &data.project;
+        if let Some(l) = t.lease.as_ref().filter(|l| l.expires > now()) {
+            return Err(Error::Conflict(format!("{} is already claimed by {}", t.id, l.holder)));
+        }
+        if p.status(&t.status).map(|s| s.category) != Some(Category::Unstarted) {
+            return Err(Error::Conflict(format!("{} is {}, not in an unstarted status", t.id, t.status)));
+        }
+        let target = match status {
+            Some(s) => p.status(s).ok_or_else(|| Error::Invalid(format!("unknown status '{s}'")))?,
+            None => p.statuses.iter().find(|s| s.category == Category::Started).ok_or_else(|| Error::Invalid(format!("project {} has no started status", p.key)))?,
+        };
+        if target.category != Category::Started {
+            return invalid(format!("a claim must move the ticket to a started status, and {} isn't one", target.name));
+        }
+        t.order = Self::bottom_order(data, &target.name);
+        t.status = target.name.clone();
+        t.assignee = Some(holder.into());
+        t.lease = Some(Lease { holder: holder.into(), expires: now() + lease, status: t.status.clone() });
+        t.updated = now();
+        self.put_ticket(t.clone())?;
+        Ok(t)
+    }
+
+    fn held_by(&self, id: &str, holder: &str) -> Result<Ticket> {
+        let t = self.get_ticket(id)?;
+        match &t.lease {
+            Some(l) if l.holder.eq_ignore_ascii_case(holder.trim()) => Ok(t),
+            Some(l) => Err(Error::Conflict(format!("{} is claimed by {}, not {holder}", t.id, l.holder))),
+            None => Err(Error::Conflict(format!("{} is not claimed", t.id))),
+        }
+    }
+
+    /// Extends `holder`'s lease. Doesn't touch `updated`: a heartbeat isn't a change.
+    pub fn heartbeat(&mut self, id: &str, holder: &str, lease: chrono::Duration) -> Result<Ticket> {
+        let mut t = self.held_by(id, holder)?;
+        if let Some(l) = t.lease.as_mut() {
+            l.expires = now() + lease;
+        }
+        self.put_ticket(t.clone())?;
+        Ok(t)
+    }
+
+    /// Ends `holder`'s lease, optionally moving the ticket to `status` in the same write.
+    pub fn release_ticket(&mut self, id: &str, holder: &str, status: Option<&str>) -> Result<Ticket> {
+        let mut t = self.held_by(id, holder)?;
+        t.lease = None;
+        if let Some(s) = status {
+            let data = self.data(&project_of_id(&t.id))?;
+            let st = data.project.status(s).ok_or_else(|| Error::Invalid(format!("unknown status '{s}'")))?;
+            if st.name != t.status {
+                t.order = Self::bottom_order(data, &st.name);
+                t.status = st.name.clone();
+                t.closed = if st.category.is_closed() { t.closed.or(Some(now())) } else { None };
+            }
+        }
+        t.updated = now();
+        self.put_ticket(t.clone())?;
+        Ok(t)
+    }
+
+    /// Clears leases that ran out before `at`. A ticket still in the status its
+    /// claim moved it to goes back to the first unstarted status, with a comment
+    /// saying why. Returns the tickets that changed.
+    pub fn expire_leases(&mut self, at: DateTime<Utc>) -> Result<Vec<Ticket>> {
+        let expired: Vec<Ticket> = self.projects.values().flat_map(|d| d.tickets.values()).filter(|t| t.lease.as_ref().is_some_and(|l| l.expires <= at)).cloned().collect();
+        let mut out = Vec::new();
+        for mut t in expired {
+            let lease = t.lease.take().unwrap();
+            let data = self.data(&project_of_id(&t.id))?;
+            let todo = data.project.statuses.iter().find(|s| s.category == Category::Unstarted).map(|s| s.name.clone());
+            if let Some(todo) = todo.filter(|_| t.status == lease.status) {
+                t.order = Self::bottom_order(data, &todo);
+                t.status = todo.clone();
+                let cid = t.comments.iter().map(|c| c.id).max().unwrap_or(0) + 1;
+                let body = format!("{}'s claim expired without a heartbeat, so this went back to {todo}.", lease.holder);
+                t.comments.push(Comment { id: cid, author: "bankan".into(), at: now(), body });
+                t.updated = now();
+            }
+            self.put_ticket(t.clone())?;
+            out.push(t);
+        }
+        Ok(out)
     }
 
     /// Tickets that block `id` (the inverse of `blocks`) and its sub-tickets.
@@ -1636,6 +1741,42 @@ mod tests {
         assert_eq!(s2.get_doc("RES", "guides/setup").unwrap().title, "Setup");
         assert!(s2.get_proposal("RES-P1").unwrap().body.contains("## Motivation"));
         assert_eq!(s2.get_project("RES").unwrap().project.labels.len(), 1);
+    }
+
+    #[test]
+    fn claims_are_exclusive_and_expire_back_to_todo() {
+        let (dir, mut s) = store();
+        s.create_project(NewProject { key: "AB".into(), name: "AB".into(), ..Default::default() }).unwrap();
+        s.create_ticket("AB", ticket("a")).unwrap();
+        s.create_ticket("AB", ticket("b")).unwrap();
+        let mins = chrono::Duration::minutes;
+
+        let t = s.claim_ticket("AB-1", "runner", mins(10), None).unwrap();
+        assert_eq!((t.status.as_str(), t.assignee.as_deref()), ("In Progress", Some("runner")));
+        assert!(matches!(s.claim_ticket("AB-1", "other", mins(10), None), Err(Error::Conflict(_))));
+        assert!(matches!(s.heartbeat("AB-1", "other", mins(10)), Err(Error::Conflict(_))));
+        s.heartbeat("AB-1", "runner", mins(10)).unwrap();
+        // The lease survives a restart.
+        assert!(Store::open(dir.path()).unwrap().get_ticket("AB-1").unwrap().lease.is_some());
+
+        // Moving to In Review (still started) keeps the lease; releasing ends it.
+        s.update_ticket("AB-1", TicketInput { status: Some("In Review".into()), ..Default::default() }).unwrap();
+        let t = s.release_ticket("AB-1", "runner", None).unwrap();
+        assert_eq!((t.status.as_str(), t.lease.is_none()), ("In Review", true));
+        assert!(matches!(s.claim_ticket("AB-1", "runner", mins(10), None), Err(Error::Conflict(_))));
+
+        // A lease that runs out sends the ticket back to Todo with a comment.
+        s.claim_ticket("AB-2", "runner", mins(1), None).unwrap();
+        let changed = s.expire_leases(Utc::now() + mins(2)).unwrap();
+        assert_eq!(changed.len(), 1);
+        let t = s.get_ticket("AB-2").unwrap();
+        assert_eq!((t.status.as_str(), t.lease.is_none(), t.comments.len()), ("Todo", true, 1));
+
+        // Moving a claimed ticket back to Todo takes it away from the worker.
+        s.claim_ticket("AB-2", "runner", mins(10), None).unwrap();
+        s.move_ticket("AB-2", MoveInput { status: "Todo".into(), index: None }).unwrap();
+        assert!(s.get_ticket("AB-2").unwrap().lease.is_none());
+        assert!(matches!(s.release_ticket("AB-2", "runner", None), Err(Error::Conflict(_))));
     }
 
     #[test]

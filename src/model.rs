@@ -131,6 +131,16 @@ pub struct Link {
     pub title: Option<String>,
 }
 
+/// A worker's hold on a ticket, taken with `POST /api/tickets/{id}/claim`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Lease {
+    pub holder: String,
+    pub expires: DateTime<Utc>,
+    /// The status the claim moved the ticket to. An expired lease only moves
+    /// the ticket back to Todo if it is still here.
+    pub status: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Comment {
     pub id: u32,
@@ -183,6 +193,9 @@ pub struct Ticket {
     pub updated: DateTime<Utc>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closed: Option<DateTime<Utc>>,
+    /// Set while a worker (e.g. a plugin) holds the ticket; see `Store::claim_ticket`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lease: Option<Lease>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub comments: Vec<Comment>,
     /// Markdown body. Stored below the front matter, not inside it.
@@ -250,7 +263,7 @@ pub struct Doc {
     pub body: String,
 }
 
-/// A change notification sent to the UI over SSE.
+/// A change notification sent to the UI and plugins over SSE.
 #[derive(Debug, Clone, Serialize)]
 pub struct Event {
     pub kind: &'static str,
@@ -258,4 +271,10 @@ pub struct Event {
     pub project: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
+    /// The plugin that made the change, when it called with its token.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actor: Option<String>,
+    /// For tickets, what changed: `{"status": {"from": "Todo", "to": "In Progress"}}`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changes: Option<Value>,
 }

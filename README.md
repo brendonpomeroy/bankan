@@ -193,6 +193,8 @@ bankan mcp             MCP server over stdio (started by your AI client)
       tickets/RES-12.md        YAML front matter + Markdown description
       proposals/RES-P3.md
       docs/guides/setup.md
+    plugins/runner/            files plugins keep, e.g. run history
+  plugins/                     installed plugins (folders or symlinks), see below
 ```
 
 The format is documented in [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md).
@@ -224,9 +226,13 @@ systemctl --user restart bankan                         # Linux
 | `BANKAN_URL` | Point `bankan mcp` at a different server |
 | `BANKAN_AGENT` | Set the name the agent uses as assignee and comment author (default `claude` for Claude Code) |
 
+## Plugins
+
+Plugins are separate programs that BanKan starts and keeps running alongside the daemon. A plugin can add a tab to the sidebar, attribute its changes to itself, and claim tickets so two workers never start the same one. Put a plugin's folder (or a symlink to it) in `~/.bankan/plugins/` and restart BanKan. **Settings → Plugins** shows what's installed and running. Writing one is covered in [docs/PLUGINS.md](docs/PLUGINS.md).
+
 ## Security
 
-The server listens on `127.0.0.1` only. It rejects requests whose `Host` isn't localhost, which blocks DNS rebinding. It also rejects browser requests whose `Origin` isn't a localhost page, so other websites can't call the API. Links stored on tickets must be `http(s)` or `mailto`, and the UI won't turn anything else into a clickable link, so a `javascript:` URL written by an agent or a hand edit can't run in the UI. The `url` override in a repo's `.bankan` must be a localhost address. There are no accounts, because BanKan is a single-user tool for your own machine.
+The server listens on `127.0.0.1` only. It rejects requests whose `Host` isn't localhost, which blocks DNS rebinding. It also rejects browser requests whose `Origin` isn't a localhost page, so other websites can't call the API. Links stored on tickets must be `http(s)` or `mailto`, and the UI won't turn anything else into a clickable link, so a `javascript:` URL written by an agent or a hand edit can't run in the UI. The `url` override in a repo's `.bankan` must be a localhost address. There are no accounts, because BanKan is a single-user tool for your own machine. Plugins run as you, with your files and credentials, so only install ones you trust.
 
 ## Development
 
@@ -248,7 +254,7 @@ src/
   service.rs   launchd / systemd install
   link.rs      .bankan file lookup
 web/           React + Vite + TypeScript UI (embedded into the binary at build time)
-docs/          plan, research, data format, MCP reference
+docs/          plan, research, data format, MCP and plugin reference
 ```
 
 For the design and its trade-offs, see [docs/PLAN.md](docs/PLAN.md).

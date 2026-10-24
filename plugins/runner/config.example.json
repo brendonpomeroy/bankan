@@ -1,0 +1,78 @@
+{
+  "projects": {
+    "BAN": {
+      "repo": "~/Documents/projects/bankan",
+      "main": "main",
+      "workers": 1,
+      "workflow": {
+        "setup": {
+          "argv": [
+            "bash",
+            "scripts/agent-setup.sh"
+          ],
+          "timeout_seconds": 1200
+        },
+        "validation": [
+          {
+            "name": "Rust",
+            "argv": [
+              "cargo",
+              "test",
+              "--locked"
+            ],
+            "timeout_seconds": 900
+          },
+          {
+            "name": "TypeScript",
+            "argv": [
+              "npm",
+              "--prefix",
+              "web",
+              "run",
+              "typecheck"
+            ],
+            "timeout_seconds": 300
+          },
+          {
+            "name": "Runner",
+            "argv": [
+              "node",
+              "--test"
+            ],
+            "cwd": "plugins/runner",
+            "timeout_seconds": 120
+          }
+        ],
+        "max_repairs": 1
+      }
+    }
+  },
+  "workers": 2,
+  "per_component": 2,
+  "lease_seconds": 600,
+  "max_minutes": 90,
+  "worktrees": "~/.bankan/worktrees",
+  "claude": "claude",
+  "permission_mode": "auto",
+  "complexity": {
+    "S": {
+      "model": "haiku",
+      "max_turns": 20,
+      "retry": "M"
+    },
+    "M": {
+      "model": "sonnet",
+      "max_turns": 60,
+      "retry": "L"
+    },
+    "L": {
+      "model": "opus",
+      "max_turns": 100,
+      "retry": null
+    },
+    "XL": null
+  },
+  "default_complexity": "M",
+  "daily_token_cap": null,
+  "pause_above_utilization": 0.99
+}

@@ -4,6 +4,7 @@ mod config;
 mod link;
 mod mcp;
 mod model;
+mod plugins;
 mod server;
 mod service;
 mod store;

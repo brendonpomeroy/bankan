@@ -1,0 +1,4 @@
+.releases/
+current-release.json
+pending-boot.json
+*.tmp

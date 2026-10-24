@@ -185,7 +185,7 @@ fn render_ticket(t: &Value) -> String {
         t,
         &[
             "id", "title", "status", "type", "priority", "labels", "assignee", "estimate", "due", "milestone", "parent", "children", "blocks", "blocked_by",
-            "related", "duplicate_of", "proposal", "branch", "component", "links", "fields",
+            "related", "duplicate_of", "proposal", "branch", "component", "links", "fields", "lease",
         ],
         &["created", "updated", "closed"],
     );
@@ -526,7 +526,11 @@ fn prompt_text(name: &str, args: &Map<String, Value>) -> Option<String> {
             format!("Use the BanKan tools to wrap up {which}: write a short comment summarising what changed and anything left open, add links to the PR/commits if any, record the branch, and move it to In Review (or Done if no review is needed). File any follow-ups you found as new tickets linked with `related`.")
         }
         "plan" => format!(
-            "Use the BanKan tools. Read proposal {} with `get_proposal`. Break it into small, independently shippable tickets (use a parent ticket for the overall effort if there are more than three). Create each with `create_ticket`, setting `proposal` to the proposal key, sensible types, priorities and `blocks` where order matters. Then list what you created.",
+            "Use the BanKan tools. Read proposal {} with `get_proposal`. Break it into small, independently shippable tickets (use a parent ticket for the overall effort if there are more than three). Create each in Backlog with `create_ticket`, setting `proposal` to the proposal key and sensible types and priorities. \
+Write every ticket so an agent could finish it alone: acceptance criteria as a `- [ ]` list and the command that tests it. \
+Add `blocks` whenever one ticket needs another's code, schema, endpoint or migration, not only when the order feels natural; for work spanning several parts (API, web, mobile), make the first ticket define the shared contract and have the rest block on it. \
+If the project has Complexity and Touches fields (the Runner plugin adds them), set Complexity (S: a small change in one file; M: a feature in one area with tests; L: a cross-cutting change; XL: too big, so split it instead) and Touches (the folders or modules it changes, comma-separated). \
+Then list what you created as waves: what can start first, and what waits on what.",
             arg("proposal")
         ),
         _ => return None,

@@ -17,8 +17,9 @@ dev:
 	cargo run -- serve & npm --prefix web run dev
 
 test:
-	cargo test
+	cargo test --locked
 	npm --prefix web run typecheck
+	node --test plugins/runner/test/*.test.mjs
 
 clean:
 	cargo clean

@@ -14,6 +14,7 @@ import ProjectSettings from "./pages/ProjectSettings";
 import Settings from "./pages/Settings";
 import SearchPalette from "./components/SearchPalette";
 import NewProjectModal from "./components/NewProjectModal";
+import PluginPage from "./pages/PluginPage";
 
 /** Subscribes to the daemon's change feed and refreshes cached data when anything changes (e.g. an agent moves a card). */
 function useLiveUpdates() {
@@ -56,6 +57,8 @@ function useTheme() {
 
 function Sidebar({ live, onSearch, onNewProject }: { live: boolean; onSearch: () => void; onNewProject: () => void }) {
   const { data: projects } = useQuery({ queryKey: ["projects"], queryFn: () => api.projects() });
+  // Not refetched on every change event: the plugin list only changes when the daemon restarts.
+  const { data: plugins } = useQuery({ queryKey: ["plugins"], queryFn: api.plugins, staleTime: Infinity });
   const [theme, setTheme] = useTheme();
   const next = { system: "light", light: "dark", dark: "system" } as const;
   const ThemeIcon = { system: I.Monitor, light: I.Sun, dark: I.Moon }[theme];
@@ -73,6 +76,13 @@ function Sidebar({ live, onSearch, onNewProject }: { live: boolean; onSearch: ()
       <NavLink to="/" end className="nav-item">
         <I.Home /> Home
       </NavLink>
+      {plugins?.plugins
+        .filter((p) => p.ui && !p.disabled)
+        .map((p) => (
+          <NavLink key={p.name} to={`/x/${p.name}`} className="nav-item">
+            <I.Plug /> {p.ui!.tab}
+          </NavLink>
+        ))}
       <div className="nav-section">
         Projects
         <span className="spacer" />
@@ -129,6 +139,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home onNewProject={() => setNewProject(true)} />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/x/:name" element={<PluginPage />} />
           <Route path="/t/:id" element={<TicketRedirect />} />
           <Route path="/p/:key" element={<ProjectLayout />}>
             <Route index element={<Navigate to="board" replace />} />

@@ -1,5 +1,38 @@
+# Rust
 /target
+**/*.rs.bk
+*.pdb
+
+# Web UI
 /web/node_modules
 /web/dist
-.DS_Store
 *.tsbuildinfo
+*.log
+npm-debug.log*
+
+# Python (docs/token-bench.py)
+__pycache__/
+*.py[cod]
+.venv/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Track bundled Runner source; keep local plugin installs and Runner settings private.
+/plugins/*
+!/plugins/runner/
+/plugins/runner/config.json

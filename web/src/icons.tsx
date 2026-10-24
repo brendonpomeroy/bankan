@@ -38,4 +38,6 @@ export const List = (p: P) => <Icon {...p}><path d="M9 6h11M9 12h11M9 18h11" /><
 export const Proposal = (p: P) => <Icon {...p}><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z" /><path d="M9.5 20h5" /></Icon>;
 export const Sliders = (p: P) => <Icon {...p}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></Icon>;
 export const External = (p: P) => <Icon {...p}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></Icon>;
+export const Plug = (p: P) => <Icon {...p}><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0Z" /><path d="M12 17v4" /></Icon>;
+export const Bot = (p: P) => <Icon {...p}><rect x="4.5" y="8" width="15" height="11" rx="3" /><path d="M12 4v4M9.5 13h0M14.5 13h0" strokeWidth={2.5} /></Icon>;
 export const Check = (p: P) => <Icon {...p}><path d="m5 12 4.5 4.5L19 7" /></Icon>;
