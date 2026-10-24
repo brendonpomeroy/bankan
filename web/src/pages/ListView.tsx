@@ -20,6 +20,8 @@ export default function ListView() {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "status", dir: 1 });
   const [group, setGroup] = useLocalState<"none" | "status" | "type" | "assignee" | "milestone" | "component">(`bankan.group.${project.key}`, "status");
 
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
   const statusIndex = (s: string) => project.statuses.findIndex((x) => x.name === s);
   const value = (t: Ticket, k: SortKey): string | number => {
     switch (k) {
@@ -61,7 +63,7 @@ export default function ListView() {
     <div className="page" style={{ paddingTop: 12 }}>
       <div className="row" style={{ marginBottom: 10 }}>
         <span className="muted small">Group by</span>
-        <select value={group} onChange={(e) => setGroup(e.target.value as typeof group)}>
+        <select value={group} onChange={(e) => (setGroup(e.target.value as typeof group), setExpanded({}))}>
           <option value="none">Nothing</option>
           <option value="status">Status</option>
           <option value="type">Type</option>
@@ -86,6 +88,8 @@ export default function ListView() {
 
   function renderGroup(name: string, rows: Ticket[], showHeader: boolean) {
     const status = project.statuses.find((s) => s.name === name);
+    const groupKey = `${project.key}:${group}:${name}`;
+    const isExpanded = expanded[groupKey] ?? false;
     return (
       <>
         {showHeader && (
@@ -98,7 +102,7 @@ export default function ListView() {
             </td>
           </tr>
         )}
-        {rows.map((t) => {
+        {(isExpanded ? rows : rows.slice(0, 10)).map((t) => {
           const s = project.statuses.find((x) => x.name === t.status);
           const closed = isClosed(categoryOf(project, t.status));
           return (
@@ -133,6 +137,11 @@ export default function ListView() {
             </tr>
           );
         })}
+        {rows.length > 10 && <tr><td colSpan={COLS.length}>
+          <button aria-expanded={isExpanded} onClick={() => setExpanded((prev) => ({ ...prev, [groupKey]: !isExpanded }))}>
+            {isExpanded ? "Show less" : `Show more (${rows.length - 10})`}
+          </button>
+        </td></tr>}
       </>
     );
   }
