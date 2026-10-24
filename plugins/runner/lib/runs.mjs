@@ -3,6 +3,7 @@
 
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
+import { isPreparationFailure } from "./failures.mjs";
 
 export function recordRun(dir, run) {
   mkdirSync(join(dir, "runs"), { recursive: true });
@@ -55,6 +56,11 @@ export function usageSummary(runs, now = new Date()) {
     t.repairs = (t.repairs ?? 0) + (r.repairs ?? 0);
     t.duration_ms = (t.duration_ms ?? 0) + (r.duration_ms ?? 0);
     t.cost_usd += r.cost_usd ?? 0;
+    // Keep every attempt in history, ticket/day usage and daily limits. Only
+    // attempts that got past preparation belong in model/complexity comparisons.
+    all += total(r.usage);
+    cacheRead += r.usage?.cache_read ?? 0;
+    if (isPreparationFailure(r)) continue;
     const c = (perComplexity[r.complexity] ??= { complexity: r.complexity, runs: 0, success: 0, tokens: 0, cost_usd: 0 });
     c.runs += 1;
     c.success += r.outcome === "success" ? 1 : 0;
@@ -70,8 +76,6 @@ export function usageSummary(runs, now = new Date()) {
     cohort.assistant_messages += r.assistant_messages ?? 0;
     if (r.first_context_tokens != null) { cohort.context_samples++; cohort.first_context_tokens += r.first_context_tokens; cohort.context_growth_tokens += r.context_growth_tokens ?? 0; }
     c.cost_usd += r.cost_usd ?? 0;
-    all += total(r.usage);
-    cacheRead += r.usage?.cache_read ?? 0;
   }
   return {
     cohorts: Object.values(cohorts),

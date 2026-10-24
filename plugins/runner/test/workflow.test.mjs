@@ -143,7 +143,8 @@ test('setup failure never starts a model and requires intervention', async () =>
   const f = fixture({ setupFails: true }); const r = await runJob(f);
   assert.equal(r.outcome, 'setup_failed'); assert.equal(r.usage.input, 0);
   assert.equal(existsSync(join(r.artifacts, 'agent-started')), false);
-  assert.equal(f.getTicket().status, 'Todo'); assert.equal(f.failures[0].options.terminal, true);
+  assert.equal(f.getTicket().status, 'Todo'); assert.equal(f.failures.length, 0);
+  assert.deepEqual(f.getTicket().labels, ['runner:failed', 'runner:setup-failed']);
   assert.ok(existsSync(r.worktree)); assert.ok(existsSync(join(r.artifacts, 'setup.log')));
   assert.equal(readRuns(f.dataDir).length, 1);
 });
@@ -406,7 +407,36 @@ test('a checkout prerequisite error is classified before any model starts', asyn
   const f=fixture();f.cfg.projects.T.main='does-not-exist';
   const r=await runJob(f);
   assert.equal(r.outcome,'worktree_failed');assert.equal(r.failure_phase,'worktree');
-  assert.equal(f.failures[0].options.terminal,true);
+  assert.equal(f.failures.length,0);
   assert.deepEqual(f.getTicket().labels,['runner:failed','runner:worktree-failed']);
   assert.equal(existsSync(join(r.artifacts,'agent-started')),false);
+});
+
+test('preparation failures are excluded from model comparisons but retain history and usage', () => {
+  const dir = temp();
+  const base = { project: 'T', ticket: 'T-1', title: 'ticket', complexity: 'M', model: 'fixture', started: '2026-10-24T00:00:00Z', usage: { input: 10, output: 5, cache_read: 100 }, cost_usd: 0.01 };
+  for (const extra of [
+    { outcome: 'success' }, { outcome: 'failed' }, { outcome: 'validation_failed', validation: {status:'failed'} },
+    { outcome: 'setup_failed' }, { outcome: 'worktree_failed' },
+    { outcome: 'error', phases: [{phase:'worktree'}] },
+  ]) recordRun(dir, {...base, ...extra});
+  // A model with only preparation failures must not appear as a 0%-success model.
+  recordRun(dir, {...base, model:'never-started', complexity:'S', outcome:'setup_failed'});
+  const history = readRuns(dir), summary = usageSummary(history, new Date(base.started));
+  assert.equal(history.length, 7);
+  assert.equal(summary.per_ticket[0].runs, 7);
+  assert.equal(summary.per_ticket[0].tokens, 805);
+  assert.equal(summary.today_total_tokens, 805);
+  assert.equal(summary.per_day.at(-1).runs, 7);
+  assert.equal(summary.cache_read_share, 700 / 805);
+  assert.equal(summary.cohorts.length, 1);
+  assert.equal(summary.cohorts[0].runs, 3);
+  assert.equal(summary.cohorts[0].success, 1);
+  assert.equal(summary.cohorts[0].tokens, 345);
+  assert.equal(summary.cohorts[0].cost_usd, 0.03);
+  assert.equal(summary.cohorts[0].validation_failures, 1);
+  assert.equal(summary.per_complexity.length, 1);
+  assert.equal(summary.per_complexity[0].runs, 3);
+  assert.equal(summary.per_complexity[0].success, 1);
+  assert.equal(summary.per_complexity[0].tokens, 345);
 });

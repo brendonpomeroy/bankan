@@ -69,3 +69,24 @@ test('a new generation acknowledges readiness and restores the prior queue state
     assert.equal(read(join(data,'state.json')).paused,false);
   } finally {await runner.stop();for(const k of Object.keys(process.env))if(!(k in env))delete process.env[k];Object.assign(process.env,env);}
 });
+
+test('scheduler clears legacy preparation failure counts while keeping intervention gates', async()=>{
+  const f=fixture(), old=process.env.RUNNER_CONFIG, config=join(f.root,'config.json');
+  writeFileSync(config,JSON.stringify({projects:{T:{repo:f.root}}}));process.env.RUNNER_CONFIG=config;
+  const tickets=[
+    {id:'T-1',status:'Todo',labels:['runner:failed','runner:setup-failed']},
+    {id:'T-2',status:'Todo',labels:['runner:failed','runner:worktree-failed']},
+    {id:'T-3',status:'Todo',labels:['runner:failed','runner:agent-failed']},
+  ];
+  const runner=new Runner({api:{project:async()=>({statuses:[{name:'Todo',category:'unstarted'}]}),tickets:async()=>tickets},dataDir:join(f.root,'data')});
+  runner.ensureFields=async(_,p)=>p;runner.recovered=true;runner.state.paused=true;
+  runner.state.failures={'T-1':2,'T-2':2,'T-3':1};
+  try {
+    await runner.schedule();
+    assert.deepEqual(runner.state.failures,{'T-3':1});
+    assert.equal(runner.last.needs_you.length,2);
+    assert.equal(runner.last.ready[0].id,'T-3');
+    assert.equal(runner.last.ready[0].attempt,2);
+    assert.deepEqual(tickets[0].labels,['runner:failed','runner:setup-failed']);
+  } finally {if(old===undefined)delete process.env.RUNNER_CONFIG;else process.env.RUNNER_CONFIG=old;}
+});

@@ -3,6 +3,7 @@
 
 import { runnerRoot, verifyRelease, activateRelease, markReleaseReady } from './releases.mjs';
 import { workflow } from './workflow.mjs';
+import { PREPARATION_FAILURE_LABELS } from './failures.mjs';
 import { mergePolicy } from './merge.mjs';
 import { checkSession } from './session.mjs';
 import { listWorktrees, measureWorktrees, removeWorktree, mergedBranches, deleteMergedBranch, saveWork } from './worktrees.mjs';
@@ -150,10 +151,10 @@ export class Runner {
     }
     if (!this.recovered) await this.recover(projects, tickets);
 
-    // A failure count is forgotten once you remove the label.
+    // Forget removed gates and legacy preparation counts; preparation is not a model attempt.
     for (const id of Object.keys(this.state.failures)) {
       const t = tickets.find((x) => x.id === id);
-      if (!t || !(t.labels ?? []).includes(FAILED_LABEL)) delete this.state.failures[id];
+      if (!t || !(t.labels ?? []).includes(FAILED_LABEL) || PREPARATION_FAILURE_LABELS.some(l => (t.labels ?? []).includes(l))) delete this.state.failures[id];
     }
     this.save();
 

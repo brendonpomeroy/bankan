@@ -21,6 +21,12 @@ export function failureInfo(r) {
   else if (phase) kind = 'failure';
   return { failure_phase: phase, failure_kind: kind, failure_label: phase ? `runner:${phase}-failed` : null };
 }
+// Preparation fails before a model can attempt the ticket. Recognize legacy
+// checkout errors as well as classified records when computing historical stats.
+export const PREPARATION_FAILURE_LABELS = ['runner:setup-failed', 'runner:worktree-failed'];
+export function isPreparationFailure(r) {
+  return ['setup', 'worktree'].includes(failureInfo(r).failure_phase ?? r.failure_phase);
+}
 export function outcomeLabels(labels, r) {
   const info = failureInfo(r);
   if (info.failure_label) return [...new Set([...labels.filter(l => !CAUSE_LABELS.includes(l) && l !== 'runner:needs-you'), 'runner:failed', info.failure_label])];

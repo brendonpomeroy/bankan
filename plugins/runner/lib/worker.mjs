@@ -346,7 +346,7 @@ export async function runJob({ api, cfg, project, entry, dataDir, live, hooks, s
       if (known.has(cfg.fields.runs)) fields[cfg.fields.runs] = (Number(now.fields?.[cfg.fields.runs]) || 0) + 1;
       if (known.has(cfg.fields.tokens)) fields[cfg.fields.tokens] = (Number(now.fields?.[cfg.fields.tokens]) || 0) + nonCached(r.usage);
       if (Object.keys(fields).length) await api.update(t.id, { fields });
-      if (['worktree_failed', 'setup_failed', 'validation_failed', 'error'].includes(outcome)) hooks.onFailure?.(t.id, { terminal: true });
+      if (['validation_failed', 'error'].includes(outcome)) hooks.onFailure?.(t.id, { terminal: true });
       else if (outcome === 'failed') hooks.onFailure?.(t.id);
       const labels = outcomeLabels(now.labels ?? [], r);
       if (JSON.stringify(labels) !== JSON.stringify(now.labels ?? [])) await api.update(t.id, { labels });
