@@ -98,6 +98,12 @@ td.r, th.r { text-align: right; }
 .kpi .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .kpi .k { font-size: 11.5px; color: var(--text-3); }
 
+.agent-stats { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin:12px 0; }
+@media(max-width:700px) { .agent-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.agent-stat { border:1px solid var(--border); border-radius:8px; padding:8px 10px; }
+.agent-stat dt { color:var(--text-3); font-size:11px; } .agent-stat dd { margin:2px 0 0; font-size:15px; font-variant-numeric:tabular-nums; }
+#ticket-pane { position:fixed; inset:8px 8px 8px auto; margin:0; padding:0; width:min(940px,calc(100vw - 16px)); height:calc(100vh - 16px); max-height:none; max-width:none; border:0; border-radius:14px; background:var(--panel); color:inherit; }
+#ticket-pane::backdrop { background:rgba(10,10,14,.28); } #ticket-frame { width:100%; height:100%; border:0; display:block; }
 .agent-content { max-height:60vh; overflow:auto; overflow-wrap:anywhere; padding:16px; border:1px solid var(--border,#444); border-radius:10px; }
 .agent-content.raw { white-space:pre-wrap; font:12px/1.6 ui-monospace,monospace; }
 .chat-message { margin:0 0 16px; padding:16px 18px; border:1px solid var(--border,#444); border-radius:12px; background:var(--panel,transparent); }
@@ -170,13 +176,16 @@ td.r, th.r { text-align: right; }
     <div id="settings"></div>
   </section>
   <dialog id="agent-detail" style="width:min(1100px,94vw);max-height:90vh;background:var(--bg,#fff);color:inherit;border:1px solid #888;border-radius:12px">
-    <div class="head"><h2 id="agent-heading">Agent activity</h2><span class="spacer"></span><button data-do="close-agent">Close</button></div>
+    <div class="head"><h2 id="agent-heading">Agent activity</h2><span class="spacer"></span><button id="agent-ticket" data-do="open-ticket" hidden>Open ticket</button><button data-do="close-agent">Close</button></div>
     <div id="agent-meta" class="stats"></div>
+    <dl id="agent-stats" class="agent-stats" aria-label="Run statistics"></dl>
+    <div id="agent-context" class="faint small"></div>
     <div class="bar-row"><button data-do="refresh-agent">Refresh files</button><button data-do="agent-diff">Changes</button><label>Artifact <select id="agent-files"></select></label><button data-do="agent-open">Open</button><label><input id="agent-chat" type="checkbox" checked> Readable chat</label><button data-do="agent-more" id="agent-more" disabled>Load more</button></div>
     <p class="faint small">Chat includes the prompt, assistant messages and tool activity. Code snippets and tool details start collapsed; click to expand. Large files are paged. Changes include committed and uncommitted tracked files; status logs list new files.</p>
     <div id="agent-content" class="agent-content" role="region" aria-label="Agent conversation"></div>
   </dialog>
 </main>
+<dialog id="ticket-pane" aria-label="Ticket pane"><iframe id="ticket-frame" title="Ticket editor"></iframe></dialog>
 <script>
 // Follow BanKan's theme: this page is same-origin with the app around it.
 function syncTheme() {
@@ -195,7 +204,7 @@ const apiUrl = path => new URL(path, location.pathname.startsWith('/plugins/runn
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const tok = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n ?? 0));
 const usd = (n) => (n == null ? "–" : "$" + n.toFixed(2));
-const idLink = (id) => `<a class="id" href="/t/${esc(id)}" target="_top">${esc(id)}</a>`;
+const idLink = (id) => `<a class="id" href="/t/${esc(id)}" data-ticket="${esc(id)}" target="_top">${esc(id)}</a>`;
 const ago = (iso) => {
   const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
   if (s < 60) return Math.round(s) + "s";
@@ -622,6 +631,40 @@ function readableChat(text) {
     return '';
   }).join('');
 }
+function agentStats(run, running, now = Date.now()) {
+  const number = n => typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en-US') : '–';
+  const elapsed = running && run.started ? Math.max(0, now - new Date(run.started).getTime()) : run.duration_ms;
+  const duration = elapsed == null ? '–' : `${Math.floor(elapsed / 60000)}m ${Math.floor(elapsed / 1000) % 60}s`;
+  const u = run.usage;
+  const tokens = u ? (u.input ?? 0) + (u.output ?? 0) + (u.cache_read ?? 0) + (u.cache_write ?? 0) : run.tokens;
+  const values = [['Elapsed', duration], ['Messages', number(run.assistant_messages)], ['Turns', number(run.turns)], ['Total tokens', number(tokens)],
+    ['Est. cost', usd(run.cost_usd)], ['Validation', run.validation?.status ?? (running ? 'Pending' : 'Unknown')],
+    ['Input tokens', number(u?.input)], ['Output tokens', number(u?.output)], ['Cache reads', number(u?.cache_read ?? run.cache_read)],
+    ['Cache writes', number(u?.cache_write)], ['Repairs', number(run.repairs ?? 0)], ['Commits', number(run.commits)]];
+  return values.map(([label,value]) => `<div class="agent-stat"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
+}
+function renderAgentSummary(d) {
+  const r = d.run ?? {};
+  $("agent-heading").textContent = `${r.ticket ?? r.id ?? 'Run'} · ${d.running ? 'running' : 'history'}`;
+  $("agent-meta").textContent = [r.model, r.complexity ? `Size ${r.complexity}` : null, r.attempt ? `Attempt ${r.attempt}` : null, r.phase ?? r.outcome, r.branch, r.reason].filter(Boolean).join(' · ');
+  $("agent-stats").innerHTML = agentStats(r, d.running);
+  $("agent-context").textContent = `First context: ${r.first_context_tokens == null ? '–' : tok(r.first_context_tokens)} · Growth: ${r.context_growth_tokens == null ? '–' : tok(r.context_growth_tokens)} · Compactions: ${r.compactions ?? '–'} · Cost is an API-equivalent estimate.`;
+  const button = $("agent-ticket"); button.hidden = !(r.ticket ?? r.id); button.dataset.ticket = r.ticket ?? r.id ?? '';
+}
+function openTicketPane(id) {
+  if (!/^[A-Za-z][A-Za-z0-9_-]*-[0-9]+$/.test(id)) return;
+  $("ticket-frame").src = apiUrl(`ticket-ui/runner-ticket.html?ticket=${encodeURIComponent(id)}`);
+  if (!$("ticket-pane").open) $("ticket-pane").showModal();
+}
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || e.source !== $("ticket-frame").contentWindow) return;
+  if (e.data?.type === 'bankan:close-ticket') $("ticket-pane").close();
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-ticket]');
+  if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault(); openTicketPane(a.dataset.ticket);
+});
 async function agentRequest(path) {
   const res = await fetch(apiUrl(`api/runs/${agentView.id}${path}`));
   const value = await res.json();
@@ -632,6 +675,8 @@ async function openAgent(id) {
   agentView = { id, file: null, offset: 0, generation: agentView.generation + 1, remainder: '' };
   $("agent-detail").showModal();
   $("agent-content").textContent = 'Loading…';
+  $("agent-heading").textContent = "Loading run…";
+  $("agent-meta").textContent = ""; $("agent-stats").innerHTML = ""; $("agent-context").textContent = ""; $("agent-ticket").hidden = true;
   try {
     await refreshAgent();
     const file = Array.from($("agent-files").options).reverse().find(o => /^session-.*\.jsonl$/.test(o.value));
@@ -643,8 +688,8 @@ async function refreshAgent() {
   const generation = agentView.generation;
   const d = await agentRequest('');
   if (generation !== agentView.generation) return;
-  $("agent-heading").textContent = `${d.run?.ticket ?? d.run?.id ?? 'Run'} · ${d.running ? 'running' : 'history'}`;
-  $("agent-meta").textContent = [d.run?.phase ?? d.run?.outcome, d.run?.branch, d.run?.reason].filter(Boolean).join(' · ');
+  agentView.running = d.running;
+  renderAgentSummary(d);
   const selected = $("agent-files").value;
   $("agent-files").innerHTML = d.files.map(f => `<option value="${esc(f.name)}">${esc(f.name)} (${f.bytes} bytes)</option>`).join('');
   if (d.files.some(f => f.name === selected)) $("agent-files").value = selected;
@@ -689,6 +734,7 @@ document.addEventListener("click", async (e) => {
     document.querySelector(`[data-do="toggle-list"][data-list="${id}"]`)?.focus();
     return;
   }
+  if (act === 'open-ticket') return openTicketPane(b.dataset.ticket);
   if (act === 'open-agent') return openAgent(b.dataset.run);
   if (act === "check-worktrees") return checkWorktrees();
   if (act === "clean-worktrees") return cleanWorktrees({});
@@ -723,8 +769,16 @@ document.addEventListener("click", async (e) => {
 });
 load();
 setInterval(load, 2000);
-setInterval(() => {
-  if ($("agent-detail").open && agentView.file && ((data?.running ?? []).some(r => r.run_id === agentView.id) || agentView.remainder)) agentAction(() => readAgentFile(true));
+let agentPolling = false;
+setInterval(async () => {
+  if (!$("agent-detail").open || agentPolling) return;
+  agentPolling = true;
+  try {
+    await agentAction(async () => {
+      if (agentView.running) await refreshAgent();
+      if (agentView.file && (agentView.running || agentView.remainder)) await readAgentFile(true);
+    });
+  } finally { agentPolling = false; }
 }, 3000);
 setInterval(render, 1000); // keeps elapsed times ticking between polls
 </script>

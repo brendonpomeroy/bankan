@@ -113,7 +113,10 @@ async function modelSession({ cfg, tier, workflow, cwd, text, signal, stats, art
       const m = stats.line(l);
       if (m?.type === 'rate_limit_event') hooks.onRateLimitInfo?.(m.rate_limit_info);
       const usage = sumUsage([...previous.map(s => s.usage), stats.usage]);
-      Object.assign(live, { turns: previous.reduce((n, s) => n + s.turns, 0) + stats.turns, assistant_messages: previous.reduce((n, s) => n + s.messages.size, 0) + stats.messages.size, tokens: total(usage), cache_read: usage.cache_read, last: clip(stats.lastText, 300) });
+      const sessions = [...previous, stats], costs = sessions.map(s => s.result?.total_cost_usd);
+      Object.assign(live, { usage, cost_usd: costs.length && costs.every(c => typeof c === 'number') ? costs.reduce((a,b) => a+b,0) : null,
+        first_context_tokens: sessions[0]?.summary.first_context_tokens ?? null, context_growth_tokens: sessions[0]?.summary.context_growth_tokens ?? null,
+        compactions: sessions.reduce((n,s) => n+s.compactions,0), turns: previous.reduce((n, s) => n + s.turns, 0) + stats.turns, assistant_messages: previous.reduce((n, s) => n + s.messages.size, 0) + stats.messages.size, tokens: total(usage), cache_read: usage.cache_read, last: clip(stats.lastText, 300) });
     };
     child.stdout.on('data', d => {
       appendFileSync(transcript, d, { mode: 0o600 });
@@ -204,7 +207,7 @@ export async function runJob({ api, cfg, project, entry, dataDir, live, hooks, s
   let outcome = 'error', reason = null, limit = null, workflow, recorded = null, policy = null, delivery = null, tip = null, saved = 0;
   const sessions = [];
   const phases = [];
-  const phase = name => { live.phase = name; phases.push({ phase: name, at: new Date().toISOString() }); };
+  const phase = name => { Object.assign(live, { phase: name, setup, validation, repairs, commits }); phases.push({ phase: name, at: new Date().toISOString() }); };
   const packetPath = join(artifacts, 'packet.json');
   const record = () => {
     if (recorded) return recorded;
@@ -301,6 +304,7 @@ export async function runJob({ api, cfg, project, entry, dataDir, live, hooks, s
         writeFileSync(join(artifacts, `validation-${index}.json`), JSON.stringify(report, null, 2));
         return report;
       });
+      Object.assign(live, { validation, repairs });
       if (signal.aborted) throw new Error(aborted);
       if (validation.status !== 'failed') {
         commits = Number(await git(wt, 'rev-list', '--count', `${base}..HEAD`));

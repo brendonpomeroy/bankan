@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 test('ticket lists show ten by default, preserve expansion on refresh, and provide an accessible toggle',()=>{
   const html=readFileSync(new URL('../page.html',import.meta.url),'utf8');
   const nodes=new Map();const get=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:'',insertAdjacentHTML(_,value){this.innerHTML+=value;}});return nodes.get(id);};
-  const context={document:{getElementById:get,addEventListener(){},documentElement:{removeAttribute(){}}},window:{parent:{document:{documentElement:{getAttribute(){return null;}}}}},location:{pathname:'/plugins/runner',origin:'http://localhost',href:'http://localhost/plugins/runner'},URL,fetch:async()=>{throw new Error('offline fixture');},setInterval(){},console};
+  const context={document:{getElementById:get,addEventListener(){},documentElement:{removeAttribute(){}}},window:{addEventListener(){},parent:{document:{documentElement:{getAttribute(){return null;}}}}},location:{pathname:'/plugins/runner',origin:'http://localhost',href:'http://localhost/plugins/runner'},URL,fetch:async()=>{throw new Error('offline fixture');},setInterval(){},console};
   runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1]+`;this.view={rows,expandedLists,apiUrl};`,context);
   const items=Array.from({length:13},(_,i)=>({id:`T-${i+1}`,title:`Ticket ${i+1}`}));
   context.view.rows(items,'ready','Empty');

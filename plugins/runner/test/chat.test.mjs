@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const page = readFileSync(new URL('../page.html', import.meta.url), 'utf8');
 const script = page.split('<script>')[1].split('</script>')[0];
 new vm.Script(script);
-const renderer = script.slice(script.indexOf('function chatInline'), script.indexOf('async function agentRequest'));
+const renderer = script.slice(script.indexOf('function chatInline'), script.indexOf('function agentStats'));
 const { chatMarkdown, readableChat } = vm.runInNewContext(`const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); ${renderer}; ({chatMarkdown, readableChat});`);
 
 test('fenced and indented code are collapsed with escaped content and language/line labels', () => {
@@ -47,3 +47,13 @@ test('unterminated and tilde code fences remain collapsed and session results ar
   assert.doesNotMatch(html, /<details[^>]*\bopen\b/);
 });
 
+
+test('agent stats show completed metrics, live elapsed time, and unknown data honestly',()=>{
+  const start=script.indexOf('function agentStats'),end=script.indexOf('function renderAgentSummary');
+  const {agentStats}=vm.runInNewContext(`const esc = s => String(s ?? '').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));const usd=n=>n==null?'–':'$'+n.toFixed(2);${script.slice(start,end)};({agentStats});`);
+  const html=agentStats({duration_ms:125000,turns:4,assistant_messages:6,usage:{input:100,output:50,cache_read:2000,cache_write:10},cost_usd:0.25,repairs:1,commits:2,validation:{status:'passed'}},false);
+  for(const text of ['2m 5s','2,160','$0.25','passed','Input tokens','Output tokens','Cache reads','Cache writes','Repairs','Commits']) assert.ok(html.includes(text),text);
+  const live=agentStats({started:'2026-10-24T00:00:00Z',tokens:120,validation:{status:'<script>'}},true,Date.parse('2026-10-24T00:01:15Z'));
+  assert.match(live,/1m 15s/);assert.match(live,/&lt;script&gt;/);assert.doesNotMatch(live,/<script>|NaN|undefined/);
+  const missing=agentStats({},false);assert.match(missing,/Unknown/);assert.match(missing,/–/);assert.doesNotMatch(missing,/\$0.00|NaN|undefined/);
+});

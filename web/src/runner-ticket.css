@@ -1,0 +1,1 @@
+body { background:var(--panel); } .scrim { display:none; } .drawer { inset:0; width:100%; border-radius:0; box-shadow:none; animation:none; }

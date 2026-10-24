@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "build:runner-ticket": "tsc -b && vite build --config vite.runner-ticket.config.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

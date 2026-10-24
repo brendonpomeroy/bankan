@@ -154,6 +154,8 @@ test('independent validation starts one fresh repair, aggregates usage and prese
   assert.equal(r.outcome, 'success'); assert.equal(r.repairs, 1);
   assert.equal(r.validation.status, 'passed'); assert.equal(r.sessions.length, 2);
   assert.equal(r.usage.input, 20); assert.equal(r.usage.cache_read, 200);
+  assert.deepEqual(f.live.usage, r.usage); assert.equal(f.live.cost_usd, r.cost_usd);
+  assert.equal(f.live.validation.status, 'passed'); assert.equal(f.live.repairs, 1);
   assert.equal(r.cost_usd, 0.02); assert.equal(f.getTicket().status, 'In Review');
   assert.equal(r.commits, 2);
   assert.match(readFileSync(join(r.artifacts, 'changes.diff'), 'utf8'), /repaired/);

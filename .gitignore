@@ -6,6 +6,7 @@
 # Web UI
 /web/node_modules
 /web/dist
+/plugins/runner/ticket-ui
 *.tsbuildinfo
 *.log
 npm-debug.log*

@@ -2,7 +2,7 @@
 // BanKan proxies it at /plugins/runner/ and shows it as a tab.
 
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { artifactDirectory, readChunk, detail, liveChanges } from './artifacts.mjs';
 import { pluginDir } from "./config.mjs";
@@ -52,6 +52,13 @@ export function serveWeb(runner, port, { listen = true } = {}) {
           return json(400, { error: e.message });
         }
         return json(200, { ok: true });
+      }
+      if (req.method === 'GET' && /^\/ticket-ui\/(?:runner-ticket\.html|assets\/[A-Za-z0-9_-]+\.(?:js|css))$/.test(url.pathname)) {
+        const file = join(pluginDir(), url.pathname.slice(1));
+        if (!existsSync(file)) return json(404, {error:'Ticket editor assets are not built'});
+        const type = file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html';
+        res.writeHead(200, {'content-type':type+'; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});
+        return res.end(readFileSync(file));
       }
       if (req.method === "GET" && url.pathname === "/") {
         res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" });

@@ -195,3 +195,10 @@ The pnpm setup script copies generated SST files to a temporary directory using 
 Use `node scripts/update-runner.mjs --source /path/to/new/plugins/runner` for routine updates. It snapshots the candidate code, runs its regression tests, verifies file hashes and requests a drain through `/api/update`. New starts pause; existing workers finish with the code and helper scripts in their current release. When the last worker finishes, the Runner atomically selects the new release and exits. Bankan's existing supervisor starts it again. The new process verifies the snapshot, completes startup while paused, then restores the prior pause state. No second scheduler runs concurrently.
 
 Snapshots live under `.releases/`; personal config and run data remain outside them. The previous verified release stays available. A candidate that fails before completing startup automatically rolls back on the supervisor's next attempt. Runtime release, update phase and process ID are available in the Runner state API. Code snapshots must not be edited in place; stage another release instead. A direct Bankan plugin restart or OS shutdown remains a forceful operation and may stop agents; routine updates should use the guarded command.
+
+
+### Agent activity and ticket pane
+
+Opening an agent shows that run's elapsed time, turns/messages, token breakdown, estimated cost, validation, repairs, context and commits above the transcript. Active statistics refresh every three seconds; missing legacy statistics display as unknown. Ticket links and the agent's Open ticket action open the full Bankan ticket editor over the Runner, including edits, comments and related tickets, without navigating away.
+
+The ticket pane reuses `web/src/components/TicketPanel.tsx`. Build it with `npm --prefix web run build:runner-ticket`; the source-checkout updater also builds it before staging. The generated `plugins/runner/ticket-ui` assets travel inside the verified Runner release, so the daemon binary need not be replaced for plugin UI updates.
