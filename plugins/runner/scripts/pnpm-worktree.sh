@@ -35,7 +35,8 @@ case "$mode" in
     fi
     in_node node --version
     # Hard links from the shared store: fast, and no network unless the lockfile gained a package.
-    in_node pnpm install --frozen-lockfile --prefer-offline --child-concurrency=2 --network-concurrency=8
+    # At most two installs at once across all agents (they are short, so the queue is too).
+    HEAVY_NAME=install HEAVY_SLOTS=2 in_node bash "$(dirname "$0")/heavy.sh" pnpm install --frozen-lockfile --prefer-offline --child-concurrency=2 --network-concurrency=8
     # Gitignored files that type checking needs and only a deploy tool generates. Copy them from
     # the main checkout rather than regenerating them (that needs cloud credentials).
     copy_stage=''
