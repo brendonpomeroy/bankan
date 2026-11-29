@@ -1,0 +1,7 @@
+name = "retro"
+version = "0.1.0"
+description = "Collects agent retrospectives on finished tickets: what caused friction, what went well, what to improve."
+# `node` must be on the daemon's PATH (see docs/PLUGINS.md); give an absolute path if it isn't.
+command = ["node", "retro.mjs", "serve"]
+ui = { tab = "Retros", path = "/" }
+mcp = true

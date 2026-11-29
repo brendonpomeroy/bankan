@@ -230,6 +230,8 @@ systemctl --user restart bankan                         # Linux
 
 Plugins are separate programs that BanKan starts and keeps running alongside the daemon. A plugin can add a tab to the sidebar, attribute its changes to itself, and claim tickets so two workers never start the same one. Put a plugin's folder (or a symlink to it) in `~/.bankan/plugins/` and restart BanKan. **Settings → Plugins** shows what's installed and running. Writing one is covered in [docs/PLUGINS.md](docs/PLUGINS.md).
 
+Two plugins live in this repo: [Runner](plugins/runner/README.md) runs Todo tickets with Claude Code, and [Retro](plugins/retro/README.md) collects agents' retrospectives on finished tickets, with the Claude Code usage of each.
+
 ## Security
 
 The server listens on `127.0.0.1` only. It rejects requests whose `Host` isn't localhost, which blocks DNS rebinding. It also rejects browser requests whose `Origin` isn't a localhost page, so other websites can't call the API. Links stored on tickets must be `http(s)` or `mailto`, and the UI won't turn anything else into a clickable link, so a `javascript:` URL written by an agent or a hand edit can't run in the UI. The `url` override in a repo's `.bankan` must be a localhost address. There are no accounts, because BanKan is a single-user tool for your own machine. Plugins run as you, with your files and credentials, so only install ones you trust.

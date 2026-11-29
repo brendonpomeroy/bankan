@@ -25,6 +25,7 @@ command = ["node", "runner.mjs", "serve"]   # run from the plugin's folder
 events = ["ticket"]                   # SSE kinds it wants (informational, passed as BANKAN_EVENTS)
 ui = { tab = "Runner", path = "/" }   # optional: adds a sidebar tab showing the plugin's page
 fields = ["Complexity", "Touches"]    # custom fields it may add to projects (shown in Settings)
+mcp = false                           # true: the plugin adds tools to `bankan mcp` (see MCP tools)
 disabled = false                      # true keeps it installed without starting it
 ```
 
@@ -77,6 +78,25 @@ A claim is how a worker takes a ticket without racing another worker. The check 
 The holder is the plugin's name when it calls with its token, otherwise `holder`. Leases default to 600 seconds and can be 10 seconds to 24 hours.
 
 A lease ends early when anyone moves the ticket out of the started statuses: dragging it back to Todo takes it away from the worker, whose next heartbeat then fails. Every 15 seconds the daemon checks for leases that ran out without a heartbeat. A ticket still in the status its claim moved it to goes back to Todo, with a comment. The lease is stored on the ticket (see [DATA-FORMAT.md](DATA-FORMAT.md)), so it survives a daemon restart.
+
+### MCP tools
+
+A plugin with `mcp = true` in its manifest adds its own tools to `bankan mcp`, so agents call them like the built-in ones (`mcp__bankan__<tool>` in Claude Code). The plugin serves two endpoints on its port:
+
+| Endpoint | Returns |
+|---|---|
+| `GET /mcp/tools` | `{"tools": [{name, description, inputSchema, title?, annotations?}]}` |
+| `POST /mcp/call` | `{"text": "…"}`: what the agent sees. Any other status is an error, shown to the agent with the response's `error`. |
+
+`bankan mcp` asks each running plugin for its tools whenever a client lists tools, and forwards a call with who is calling and from where:
+
+```json
+{"name": "submit_retro", "arguments": {"ticket": "RES-12"}, "agent": "claude",
+ "project": "RES", "component": "api",
+ "session": {"claude_code": "0b08795d-8098-41c9-a0ef-7d216ee740ff"}}
+```
+
+`project` and `component` come from the repo's `.bankan` file and `session.claude_code` is the Claude Code session that started the server; each is null when unknown. A tool is skipped (with a line in the client's MCP log) if its name clashes with a built-in or another plugin's tool, isn't 1–64 letters, digits, `_` or `-`, has no description, or its `inputSchema` isn't an object schema. Tools are listed when a session starts, so restart the session after installing a plugin. A call has 60 seconds to answer.
 
 ### Plugin management
 

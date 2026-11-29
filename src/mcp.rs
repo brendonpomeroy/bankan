@@ -13,6 +13,7 @@ use crate::config::Config;
 use crate::link::{self, Link};
 use crate::store;
 use serde_json::{json, Map, Value};
+use std::collections::HashMap;
 use std::io::{BufRead, Write};
 
 const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -52,8 +53,17 @@ fn encode_path(p: &str) -> String {
 
 impl Api {
     fn call(&self, method: &str, path: &str, query: &[(&str, String)], body: Option<Value>) -> Result<Value, String> {
-        let url = format!("{}/api{}", self.base, path);
-        let mut req = ureq::request(method, &url).timeout(std::time::Duration::from_secs(30));
+        self.request(method, &format!("/api{path}"), query, body, 30)
+    }
+
+    /// A plugin's own endpoint, reached through the daemon's `/plugins/<name>/` proxy.
+    fn plugin(&self, method: &str, plugin: &str, path: &str, body: Option<Value>, timeout_secs: u64) -> Result<Value, String> {
+        self.request(method, &format!("/plugins/{}{path}", encode_path(plugin)), &[], body, timeout_secs)
+    }
+
+    fn request(&self, method: &str, path: &str, query: &[(&str, String)], body: Option<Value>, timeout_secs: u64) -> Result<Value, String> {
+        let url = format!("{}{}", self.base, path);
+        let mut req = ureq::request(method, &url).timeout(std::time::Duration::from_secs(timeout_secs));
         for (k, v) in query {
             req = req.query(k, v);
         }
@@ -543,9 +553,91 @@ struct Server {
     api: Api,
     link: Option<Link>,
     agent: String,
+    /// Tools added by plugins: tool name → plugin name. Filled by `tools/list`.
+    plugin_tools: HashMap<String, String>,
+}
+
+/// A plugin tool is listed only if it can't be mistaken for a built-in one and
+/// has the parts every client needs.
+fn valid_plugin_tool(tool: &Value, taken: &dyn Fn(&str) -> bool) -> Result<String, String> {
+    let name = tool["name"].as_str().unwrap_or("");
+    if name.is_empty() || name.len() > 64 || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err(format!("tool name '{name}' must be 1–64 letters, digits, '_' or '-'"));
+    }
+    if taken(name) {
+        return Err(format!("tool '{name}' is already defined"));
+    }
+    if tool["description"].as_str().is_none_or(|d| d.trim().is_empty()) {
+        return Err(format!("tool '{name}' has no description"));
+    }
+    if tool["inputSchema"]["type"] != "object" {
+        return Err(format!("tool '{name}': inputSchema must be an object schema"));
+    }
+    Ok(name.to_string())
 }
 
 impl Server {
+    /// Tools from running plugins whose manifest sets `mcp = true`. A plugin
+    /// that is down or answers badly is left out; the built-in tools still work.
+    fn load_plugin_tools(&mut self) -> Vec<Value> {
+        self.plugin_tools.clear();
+        let mut out = Vec::new();
+        let Ok(list) = self.api.get("/plugins") else { return out };
+        let builtin: Vec<String> = tools().as_array().into_iter().flatten().filter_map(|t| str_of(t, "name").map(str::to_string)).collect();
+        for p in list["plugins"].as_array().into_iter().flatten() {
+            let (Some(plugin), true, true) = (str_of(p, "name"), p["mcp"] == true, p["state"]["running"] == true) else { continue };
+            let listed = match self.api.plugin("GET", plugin, "/mcp/tools", None, 5) {
+                Ok(v) => v,
+                Err(e) => {
+                    eprintln!("bankan mcp: plugin {plugin}: {e}");
+                    continue;
+                }
+            };
+            for tool in listed["tools"].as_array().into_iter().flatten() {
+                let taken = |n: &str| builtin.iter().any(|b| b == n) || self.plugin_tools.contains_key(n);
+                match valid_plugin_tool(tool, &taken) {
+                    Ok(name) => {
+                        // Only the standard parts are passed on, so a plugin can't set client hints such as alwaysLoad.
+                        let mut t = json!({ "name": name, "description": tool["description"], "inputSchema": tool["inputSchema"] });
+                        for k in ["title", "annotations"] {
+                            if !tool[k].is_null() {
+                                t[k] = tool[k].clone();
+                            }
+                        }
+                        self.plugin_tools.insert(name, plugin.to_string());
+                        out.push(t);
+                    }
+                    Err(e) => eprintln!("bankan mcp: plugin {plugin}: skipping a tool: {e}"),
+                }
+            }
+        }
+        out
+    }
+
+    /// Forwards a call to the plugin that owns the tool, with who is calling and from which project.
+    fn call_plugin_tool(&mut self, name: &str, args: &Map<String, Value>) -> Result<String, String> {
+        if !self.plugin_tools.contains_key(name) {
+            // The client may be calling from a list made before the daemon or plugin restarted.
+            self.load_plugin_tools();
+        }
+        let Some(plugin) = self.plugin_tools.get(name) else { return Err(format!("Unknown tool '{name}'.")) };
+        let body = json!({
+            "name": name,
+            "arguments": args,
+            "agent": self.agent,
+            "project": self.link.as_ref().map(|l| l.project.clone()),
+            "component": self.link.as_ref().and_then(|l| l.component.clone()),
+            // Claude Code tells the servers it starts which session they belong to,
+            // so a plugin can look the session up (for example its token usage).
+            "session": { "claude_code": std::env::var("CLAUDE_CODE_SESSION_ID").ok() },
+        });
+        let res = self.api.plugin("POST", plugin, "/mcp/call", Some(body), 60)?;
+        match res["text"].as_str() {
+            Some(text) => Ok(text.to_string()),
+            None => Err(format!("plugin {plugin} returned no text for '{name}'")),
+        }
+    }
+
     fn project(&self, args: &Map<String, Value>) -> Result<String, String> {
         if let Some(p) = args.get("project").and_then(Value::as_str).filter(|p| !p.trim().is_empty()) {
             return Ok(p.trim().to_ascii_uppercase());
@@ -972,11 +1064,19 @@ impl Server {
                 }))
             }
             "ping" => Ok(json!({})),
-            "tools/list" => Ok(json!({ "tools": tools() })),
+            "tools/list" => {
+                let mut list = tools();
+                if let Some(l) = list.as_array_mut() {
+                    l.extend(self.load_plugin_tools());
+                }
+                Ok(json!({ "tools": list }))
+            }
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or("");
                 let args = params["arguments"].as_object().cloned().unwrap_or_default();
-                let (text, is_error) = match self.call_tool(name, &args) {
+                let builtin = tools().as_array().is_some_and(|l| l.iter().any(|t| t["name"] == name));
+                let called = if builtin { self.call_tool(name, &args) } else { self.call_plugin_tool(name, &args) };
+                let (text, is_error) = match called {
                     Ok(t) => (t, false),
                     Err(e) => (e, true),
                 };
@@ -1027,7 +1127,7 @@ pub fn run(cfg: &Config) -> anyhow::Result<()> {
         .trim_end_matches('/')
         .to_string();
     let agent = std::env::var("BANKAN_AGENT").unwrap_or_else(|_| "agent".into());
-    let mut server = Server { api: Api { base }, link, agent };
+    let mut server = Server { api: Api { base }, link, agent, plugin_tools: HashMap::new() };
 
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout().lock();
@@ -1053,6 +1153,17 @@ pub fn run(cfg: &Config) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plugin_tools_are_checked() {
+        let none = |_: &str| false;
+        let good = json!({ "name": "submit_retro", "description": "Record a retro.", "inputSchema": { "type": "object", "properties": {} } });
+        assert_eq!(valid_plugin_tool(&good, &none).as_deref(), Ok("submit_retro"));
+        assert!(valid_plugin_tool(&good, &|n| n == "submit_retro").unwrap_err().contains("already defined"));
+        assert!(valid_plugin_tool(&json!({ "name": "bad name", "description": "x", "inputSchema": { "type": "object" } }), &none).is_err());
+        assert!(valid_plugin_tool(&json!({ "name": "x", "inputSchema": { "type": "object" } }), &none).unwrap_err().contains("description"));
+        assert!(valid_plugin_tool(&json!({ "name": "x", "description": "x" }), &none).unwrap_err().contains("inputSchema"));
+    }
 
     #[test]
     fn ticket_line_format() {

@@ -19,7 +19,7 @@ dev:
 test:
 	cargo test --locked
 	npm --prefix web run typecheck
-	node --test plugins/runner/test/*.test.mjs
+	node --test plugins/runner/test/*.test.mjs plugins/retro/test/*.test.mjs
 
 clean:
 	cargo clean

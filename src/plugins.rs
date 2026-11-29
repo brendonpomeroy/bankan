@@ -39,6 +39,9 @@ pub struct Manifest {
     /// Custom fields the plugin may add to projects; shown in Settings.
     #[serde(default)]
     pub fields: Vec<String>,
+    /// The plugin adds tools to `bankan mcp`: it serves `GET /mcp/tools` and `POST /mcp/call`.
+    #[serde(default)]
+    pub mcp: bool,
     /// Keep the plugin installed but don't start it.
     #[serde(default)]
     pub disabled: bool,
@@ -89,6 +92,7 @@ impl Plugin {
             "ui": self.manifest.ui,
             "events": self.manifest.events,
             "fields": self.manifest.fields,
+            "mcp": self.manifest.mcp,
             "disabled": self.manifest.disabled,
             "state": self.state.lock().unwrap().clone(),
         })

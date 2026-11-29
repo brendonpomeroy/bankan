@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Retros</title>
+<style>
+:root {
+  --bg: #ffffff; --panel: #ffffff; --panel-2: #f4f4f6; --border: #ececf0; --hover: rgba(20,22,30,.045);
+  --text: #17181c; --text-2: #5d5f6b; --text-3: #93959f;
+  --accent: #5e6ad2; --accent-soft: rgba(94,106,210,.1);
+  /* Avoidable effort is ordered, so it is one hue from light to dark; "none" is neutral. */
+  --e-none: #d5d6dc; --e-low: #b4baf0; --e-medium: #7c86e0; --e-high: #3f49a8;
+  --shadow: 0 1px 2px rgba(16,17,24,.05), 0 0 0 1px rgba(16,17,24,.035);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16171b; --panel: #1c1d22; --panel-2: #222329; --border: #2a2b31; --hover: rgba(255,255,255,.045);
+    --text: #e9eaee; --text-2: #a0a2ad; --text-3: #6c6e79; --accent: #7c86f0; --accent-soft: rgba(124,134,240,.14);
+    --e-none: #3a3b44; --e-low: #4c5399; --e-medium: #7c86f0; --e-high: #c3c8ff;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 0 0 1px rgba(255,255,255,.04); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16171b; --panel: #1c1d22; --panel-2: #222329; --border: #2a2b31; --hover: rgba(255,255,255,.045);
+  --text: #e9eaee; --text-2: #a0a2ad; --text-3: #6c6e79; --accent: #7c86f0; --accent-soft: rgba(124,134,240,.14);
+  --e-none: #3a3b44; --e-low: #4c5399; --e-medium: #7c86f0; --e-high: #c3c8ff;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 0 0 1px rgba(255,255,255,.04); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13.5px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+main { max-width: 1100px; padding: 28px 36px 48px; display: flex; flex-direction: column; gap: 18px; }
+h1 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+h2 { font-size: 13px; margin: 0; font-weight: 600; }
+.head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.muted { color: var(--text-2); } .faint { color: var(--text-3); } .small { font-size: 12px; }
+select { font: inherit; font-size: 12.5px; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+section { background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+@media (max-width: 820px) { .grid { grid-template-columns: 1fr; } .tiles { grid-template-columns: 1fr 1fr; } main { padding: 20px 16px; } }
+.tile .v { font-size: 24px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tile .l { color: var(--text-2); font-size: 12px; }
+.empty { color: var(--text-3); font-size: 12.5px; padding: 4px 0; }
+a.id { color: var(--accent); text-decoration: none; font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+a.id:hover { text-decoration: underline; }
+.chip { display: inline-flex; gap: 5px; align-items: center; padding: 1px 7px; border-radius: 99px; background: var(--panel-2); color: var(--text-2); font-size: 11.5px; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+
+/* Friction by category: one series, so one colour; the label and value carry the rest. */
+.bars { display: flex; flex-direction: column; }
+.bar-row { display: grid; grid-template-columns: 112px 1fr 84px; gap: 10px; align-items: center; padding: 5px 6px; border-radius: 7px; cursor: pointer; border: 0; background: none; color: inherit; font: inherit; text-align: left; width: 100%; }
+.bar-row:hover, .bar-row[aria-expanded="true"] { background: var(--hover); }
+.bar-row .track { height: 12px; }
+.bar-row .fill { height: 100%; min-width: 2px; background: var(--accent); border-radius: 0 4px 4px 0; }
+.bar-row .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 12.5px; }
+.bar-row .val b { color: var(--text); font-weight: 600; }
+.bar-row.zero { cursor: default; } .bar-row.zero .name { color: var(--text-3); } .bar-row.zero:hover { background: none; }
+.notes { margin: 2px 6px 8px 128px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+.notes .desc { color: var(--text-3); }
+.note { display: grid; grid-template-columns: 62px 1fr; gap: 8px; align-items: baseline; }
+
+.seg { display: flex; height: 14px; gap: 2px; }
+.seg > div { min-width: 3px; }
+.seg > div:first-child { border-radius: 4px 0 0 4px; } .seg > div:last-child { border-radius: 0 4px 4px 0; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
+.legend span { display: inline-flex; gap: 6px; align-items: center; } .legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.weeks { display: flex; align-items: flex-end; gap: 2px; height: 86px; border-bottom: 1px solid var(--border); }
+.week { flex: 1; max-width: 44px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+.week > div { border-radius: 0; } .week > div:first-child { border-radius: 4px 4px 0 0; }
+.week-labels { display: flex; gap: 2px; font-size: 11px; color: var(--text-3); }
+.week-labels span { flex: 1; max-width: 44px; text-align: center; overflow: hidden; white-space: nowrap; }
+
+.list { display: flex; flex-direction: column; }
+.item { display: grid; grid-template-columns: 62px 1fr; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border); }
+.item:first-child { border-top: 0; }
+details.retro { border-top: 1px solid var(--border); padding: 7px 0; }
+details.retro:first-child { border-top: 0; }
+details.retro summary { display: grid; grid-template-columns: 62px 1fr auto auto; gap: 10px; align-items: baseline; cursor: pointer; list-style: none; }
+details.retro summary::-webkit-details-marker { display: none; }
+details.retro .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.retro .body { margin: 8px 0 4px 72px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+details.retro .body h3 { font-size: 11.5px; font-weight: 600; color: var(--text-3); margin: 0 0 2px; }
+details.retro ul { margin: 0; padding-left: 16px; color: var(--text-2); }
+
+table.usage { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+table.usage th { text-align: right; font-weight: 500; color: var(--text-3); font-size: 11.5px; padding: 4px 8px; white-space: nowrap; }
+table.usage td { text-align: right; padding: 6px 8px; border-top: 1px solid var(--border); white-space: nowrap; }
+table.usage th:first-child, table.usage td:first-child { text-align: left; padding-left: 0; }
+table.usage td:first-child span { display: inline-flex; gap: 6px; align-items: center; }
+table.usage tr.all td { font-weight: 600; }
+table.usage tr.none td { color: var(--text-3); }
+.scroll { overflow-x: auto; }
+
+#tip { position: fixed; pointer-events: none; z-index: 10; background: var(--panel); color: var(--text); box-shadow: 0 4px 14px rgba(0,0,0,.16), 0 0 0 1px var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; max-width: 280px; display: none; }
+#tip .t { font-weight: 600; } #tip .d { color: var(--text-2); }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <h1>Retros</h1>
+    <span class="spacer"></span>
+    <select id="project" aria-label="Project"></select>
+    <select id="days" aria-label="Period">
+      <option value="">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
+    </select>
+  </div>
+  <div id="content"></div>
+</main>
+<div id="tip"></div>
+<script>
+function syncTheme() {
+  try {
+    const t = window.parent.document.documentElement.getAttribute("data-theme");
+    if (t) document.documentElement.setAttribute("data-theme", t);
+    else document.documentElement.removeAttribute("data-theme");
+  } catch {}
+}
+syncTheme();
+try { new MutationObserver(syncTheme).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); } catch {}
+
+// Everything in a retro is written by an agent, so it only ever reaches the page as text.
+function el(tag, attrs = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k === "style") n.style.cssText = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c != null && c !== false) n.append(c);
+  return n;
+}
+const pct = (x) => `${Math.round(x * 100)}%`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const day = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+function ticketLink(id) {
+  return el("a", { class: "id", href: `/t/${id}`, onclick: (e) => { try { e.preventDefault(); window.parent.location.assign(`/${id.split("-")[0]}/board?ticket=${id}`); } catch {} } }, id);
+}
+
+const tip = document.getElementById("tip");
+function hover(node, title, detail) {
+  node.addEventListener("mousemove", (e) => {
+    tip.replaceChildren(el("div", { class: "t" }, title), detail ? el("div", { class: "d" }, detail) : null);
+    tip.style.display = "block";
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.min(e.clientX + 12, innerWidth - w - 8) + "px";
+    tip.style.top = (e.clientY + 14 + h > innerHeight ? e.clientY - h - 10 : e.clientY + 14) + "px";
+  });
+  node.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+  return node;
+}
+
+const state = { project: localStorage.getItem("retro.project") ?? "", days: localStorage.getItem("retro.days") ?? "", open: null };
+const EFFORT_LABEL = { none: "None", low: "Low", medium: "Medium", high: "High" };
+
+function tile(value, label) {
+  return el("section", { class: "tile" }, el("div", { class: "v" }, value), el("div", { class: "l" }, label));
+}
+
+function frictionSection(s) {
+  const max = Math.max(1, ...s.categories.map((c) => c.points));
+  const rows = s.categories.flatMap((c) => {
+    const open = state.open === c.key;
+    const row = el("button", { class: "bar-row" + (c.points ? "" : " zero"), type: "button", "aria-expanded": c.points ? String(open) : null,
+      onclick: () => { if (!c.points) return; state.open = open ? null : c.key; render(s); } },
+      el("span", { class: "name" }, c.label),
+      el("span", { class: "track" }, c.points ? el("div", { class: "fill", style: `width:${(c.points / max) * 100}%` }) : null),
+      el("span", { class: "val" }, c.points ? [el("b", {}, String(c.points)), ` · ${pct(c.share)}`] : "0"));
+    hover(row, c.label, c.points ? `${plural(c.points, "friction point")} in ${plural(c.retros, "retro")} · ${c.description}` : c.description);
+    if (!open) return [row];
+    return [row, el("div", { class: "notes" }, el("div", { class: "desc" }, c.description + "."),
+      c.notes.map((n) => el("div", { class: "note" }, ticketLink(n.ticket), el("span", {}, n.note))),
+      c.points > c.notes.length ? el("div", { class: "faint" }, `Showing the latest ${c.notes.length} of ${c.points}.`) : null)];
+  });
+  return el("section", {}, el("h2", {}, "Friction by category"),
+    el("div", { class: "muted small" }, `Share of the ${plural(s.friction_points, "friction point")} agents reported. Select a category to read the latest notes.`),
+    el("div", { class: "bars" }, rows));
+}
+
+function effortSection(s) {
+  const total = s.retros;
+  return el("section", {}, el("h2", {}, "Avoidable effort"),
+    el("div", { class: "muted small" }, "Each agent's own estimate of how much effort a better ticket, docs or tooling would have saved."),
+    el("div", { class: "seg" }, s.efforts.filter((e) => s.effort[e]).map((e) =>
+      hover(el("div", { style: `flex:${s.effort[e]};background:var(--e-${e})` }), EFFORT_LABEL[e], `${plural(s.effort[e], "retro")} · ${pct(s.effort[e] / total)}`))),
+    el("div", { class: "legend" }, s.efforts.map((e) => el("span", {}, el("i", { class: "dot", style: `background:var(--e-${e})` }), EFFORT_LABEL[e], el("b", {}, String(s.effort[e]))))));
+}
+
+function weeksSection(s) {
+  const max = Math.max(1, ...s.weeks.map((w) => w.retros));
+  return el("section", {}, el("h2", {}, "Retros per week"),
+    el("div", { class: "legend" },
+      el("span", {}, el("i", { class: "dot", style: "background:var(--e-medium)" }), "Medium or high avoidable effort"),
+      el("span", {}, el("i", { class: "dot", style: "background:var(--e-none)" }), "None or low")),
+    el("div", { class: "weeks" }, s.weeks.map((w) => hover(el("div", { class: "week" },
+      w.retros - w.avoidable ? el("div", { style: `height:${((w.retros - w.avoidable) / max) * 100}%;background:var(--e-none)` }) : null,
+      w.avoidable ? el("div", { style: `height:${(w.avoidable / max) * 100}%;background:var(--e-medium)` }) : null),
+      `Week of ${day(w.week)}`, `${plural(w.retros, "retro")}, ${w.avoidable} with medium or high avoidable effort`))),
+    el("div", { class: "week-labels" }, s.weeks.map((w) => el("span", {}, day(w.week)))));
+}
+
+const tok = (n) => n == null ? "–" : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n);
+const dur = (s) => s == null ? "–" : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : s >= 60 ? `${Math.round(s / 60)}m` : `${s}s`;
+const num = (n) => n == null ? "–" : String(n);
+const USAGE_COLS = [
+  ["output", "Output tokens", tok, "Tokens the model wrote, including thinking"],
+  ["fresh_input", "New input", tok, "Input tokens that were not served from the prompt cache"],
+  ["cache_read", "Cached input", tok, "Input tokens re-read from the prompt cache; grows with every turn of a long session"],
+  ["tool_calls", "Tool calls", num, "Tool calls made, subagents included"],
+  ["repeated_reads", "Repeat reads", num, "Reads of a file the session had already read"],
+  ["compactions", "Compactions", num, "Times the context filled up and was summarised"],
+  ["seconds", "Time", dur, "From the start of the session (or the previous retro) to the retro"],
+];
+
+// Does the effort agents say was avoidable show up in what the work actually used?
+function usageSection(s) {
+  const u = s.usage;
+  if (!u?.retros) return null;
+  const row = (label, r, cls) => el("tr", { class: cls + (r.retros ? "" : " none") }, el("td", {}, label), el("td", {}, String(r.retros)),
+    USAGE_COLS.map(([k, , fmt]) => el("td", {}, r.retros ? fmt(r[k]) : "–")));
+  return el("section", {}, el("h2", {}, "Claude Code usage"),
+    el("div", { class: "muted small" }, `Typical (median) usage per retro, read from the session that submitted it, for ${u.retros} of ${plural(s.retros, "retro")}. Compare the rows to see whether work that agents call avoidable really costs more.`),
+    el("div", { class: "scroll" }, el("table", { class: "usage" },
+      el("thead", {}, el("tr", {}, el("th", {}, "Avoidable effort"), el("th", {}, "Retros"), USAGE_COLS.map(([, label, , hint]) => hover(el("th", {}, label), label, hint)))),
+      el("tbody", {},
+        u.by_effort.map((r) => row(el("span", {}, el("i", { class: "dot", style: `background:var(--e-${r.effort})` }), EFFORT_LABEL[r.effort]), r, "")),
+        row("All", u.all, "all")))));
+}
+
+function usageLine(u) {
+  if (!u) return null;
+  const parts = [`${tok(u.output)} output`, `${tok(u.input + u.cache_write)} new input`, `${tok(u.cache_read)} cached input`, plural(u.tool_calls, "tool call"),
+    u.repeated_reads ? plural(u.repeated_reads, "repeat read") : null, u.compactions ? plural(u.compactions, "compaction") : null,
+    u.subagents ? plural(u.subagents, "subagent") : null, plural(u.prompts, "prompt"), dur(u.seconds)];
+  return el("div", {}, el("h3", {}, "Claude Code usage"), el("div", { class: "muted" }, parts.filter(Boolean).join(" · ")));
+}
+
+function listSection(title, hint, items, empty) {
+  return el("section", {}, el("h2", {}, title), el("div", { class: "muted small" }, hint),
+    items.length ? el("div", { class: "list" }, items.map((i) => el("div", { class: "item" }, ticketLink(i.ticket), el("span", {}, i.text)))) : el("div", { class: "empty" }, empty));
+}
+
+function retroRow(r) {
+  const group = (title, items) => items?.length ? el("div", {}, el("h3", {}, title), el("ul", {}, items.map((t) => el("li", {}, t)))) : null;
+  return el("details", { class: "retro" },
+    el("summary", {}, ticketLink(r.ticket), el("span", { class: "title" }, r.title || r.summary || ""),
+      el("span", { class: "chip" }, el("i", { class: "dot", style: `background:var(--e-${r.avoidable_effort})` }), `${EFFORT_LABEL[r.avoidable_effort] ?? r.avoidable_effort} avoidable`),
+      el("span", { class: "faint small" }, day(r.submitted))),
+    el("div", { class: "body" },
+      el("div", { class: "faint" }, [r.agent, r.model, r.complexity && `Complexity ${r.complexity}`, r.type, new Date(r.submitted).toLocaleString()].filter(Boolean).join(" · ")),
+      r.summary ? el("div", {}, r.summary) : null,
+      r.friction?.length ? el("div", {}, el("h3", {}, "Friction"), el("ul", {}, r.friction.map((f) => el("li", {}, el("span", { class: "chip" }, f.category), " ", f.note)))) : el("div", { class: "muted" }, "No friction reported."),
+      group("Went well", r.went_well), group("Suggestions", r.suggestions), usageLine(r.usage)));
+}
+
+function render(s) {
+  const content = document.getElementById("content");
+  content.style.cssText = "display:flex;flex-direction:column;gap:18px";
+  if (!s.retros) {
+    content.replaceChildren(el("section", {}, el("h2", {}, "No retros yet"),
+      el("div", { class: "muted" }, "Agents record one with the submit_retro tool when they finish a ticket. To have agents in a repo do that, add the skill to it:"),
+      el("code", { class: "small", style: "font-family:var(--mono)" }, "node ~/.bankan/plugins/retro/retro.mjs install-skill <repo>")));
+    return;
+  }
+  const avoidable = (s.effort.medium + s.effort.high) / s.retros;
+  content.replaceChildren(
+    el("div", { class: "tiles" }, tile(String(s.retros), "Retros"), tile(String(s.tickets), "Tickets covered"),
+      tile((s.friction_points / s.retros).toFixed(1), "Friction points per retro"), tile(pct(avoidable), "Medium or high avoidable effort")),
+    frictionSection(s),
+    el("div", { class: "grid" }, effortSection(s), weeksSection(s)),
+    usageSection(s),
+    el("div", { class: "grid" },
+      listSection("Suggestions", "What agents say would have removed the friction, newest first.", s.suggestions, "No suggestions yet."),
+      listSection("What went well", "Patterns worth repeating, newest first.", s.went_well, "Nothing recorded yet.")),
+    el("section", {}, el("h2", {}, "Recent retros"), el("div", {}, s.recent.map(retroRow))));
+}
+
+async function load() {
+  const q = new URLSearchParams();
+  if (state.project) q.set("project", state.project);
+  if (state.days) q.set("days", state.days);
+  const s = await (await fetch(`api/summary?${q}`)).json();
+  const sel = document.getElementById("project");
+  if (state.project && !s.projects.includes(state.project)) { state.project = ""; localStorage.removeItem("retro.project"); return load(); }
+  sel.replaceChildren(el("option", { value: "" }, "All projects"), ...s.projects.map((p) => el("option", { value: p }, p)));
+  sel.value = state.project;
+  document.getElementById("days").value = state.days;
+  render(s);
+}
+for (const key of ["project", "days"]) {
+  document.getElementById(key).addEventListener("change", (e) => { state[key] = e.target.value; localStorage.setItem(`retro.${key}`, e.target.value); state.open = null; load(); });
+}
+load();
+// Pick up new retros without disturbing an open category or retro.
+setInterval(() => { if (!state.open && !document.querySelector("details[open]")) load(); }, 30000);
+</script>
+</body>
+</html>

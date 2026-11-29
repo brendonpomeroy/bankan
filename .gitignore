@@ -33,7 +33,8 @@ __pycache__/
 # Local Claude Code settings
 .claude/settings.local.json
 
-# Track bundled Runner source; keep local plugin installs and Runner settings private.
+# Track the bundled Runner and Retro source; keep local plugin installs and Runner settings private.
 /plugins/*
 !/plugins/runner/
+!/plugins/retro/
 /plugins/runner/config.json
