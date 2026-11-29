@@ -7,6 +7,7 @@ import { PREPARATION_FAILURE_LABELS } from './failures.mjs';
 import { mergePolicy } from './merge.mjs';
 import { checkSession } from './session.mjs';
 import { listWorktrees, measureWorktrees, removeWorktree, mergedBranches, deleteMergedBranch, saveWork } from './worktrees.mjs';
+import { untrusted, trust } from './trust.mjs';
 import { randomUUID } from 'node:crypto';
 import { analyze, pick, categoryOf, FAILED_LABEL } from "./schedule.mjs";
 import { loadConfig, readUserConfig, writeUserConfig, expandHome, DEFAULTS } from "./config.mjs";
@@ -378,6 +379,20 @@ export class Runner {
     this.tick();
   }
 
+  /** The repo folders a project's agents work in, as Claude Code sees them. */
+  projectFolders(key) {
+    const p = loadConfig().projects[key.toUpperCase()];
+    if (!p) throw new Error(`${key} isn't set up in the Runner`);
+    return [p.repo, ...Object.values(p.components ?? {})].filter(Boolean);
+  }
+
+  /** Trusts a project's folders in Claude Code so its agents load the repo's settings. Returns the folders changed. */
+  trustProject(key) {
+    const done = trust(this.projectFolders(key));
+    console.log(`trusted ${done.length} folder(s) for ${key.toUpperCase()}`);
+    return done;
+  }
+
   removeProject(key) {
     key = key.toUpperCase();
     const user = readUserConfig();
@@ -541,6 +556,7 @@ export class Runner {
         component_workflows: v.component_workflows ?? {},
         merge: v.merge ?? null,
         worktrees: v.worktrees ?? null,
+        untrusted: (() => { try { return untrusted(this.projectFolders(k)); } catch { return []; } })(),
         playing: this.isPlaying(k.toUpperCase()),
         running: running.filter((r) => r.project === k.toUpperCase()).length,
       })),

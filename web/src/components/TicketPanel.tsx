@@ -36,7 +36,7 @@ function Prop({ label, children }: { label: string; children: React.ReactNode })
 function TicketRefs({ ids, onChange, onOpen }: { ids: string[]; onChange?: (ids: string[]) => void; onOpen: (id: string) => void }) {
   const [draft, setDraft] = useState("");
   return (
-    <div className="prop-stack">
+    <div className="prop-stack ticket-refs">
       {ids.length > 0 && (
         <div className="chips">
           {ids.map((id) => (

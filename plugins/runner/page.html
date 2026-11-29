@@ -244,7 +244,7 @@ function render() {
           return `<div class="proj${p.playing ? " on" : ""}"><span class="key">${esc(p.key)}</span>
             <span class="where mono faint" title="${esc(where)}">${esc(where)} <span class="faint">(${esc(p.main)}${p.merge?.mode ? `, ${p.merge.mode === "pr" ? "PR" : "merge"} → ${esc(p.merge.target ?? p.main)}` : ""}${p.workers ? `, max ${p.workers}` : ""})</span></span>
             <span class="st">${p.playing ? "playing" : p.running ? `stopping, ${p.running} finishing` : "stopped"}</span>
-            <span class="acts"><button data-do="edit-project" data-key="${esc(p.key)}">Edit</button>
+            <span class="acts">${p.untrusted?.length ? `<button data-do="trust-project" data-key="${esc(p.key)}" title="Claude Code ignores this repo's settings, skills and permissions in folders it hasn't been told to trust: ${esc(p.untrusted.join(", "))}">Trust folders</button>` : ""}<button data-do="edit-project" data-key="${esc(p.key)}">Edit</button>
             <button class="${p.playing ? "" : "primary"}" data-key="${esc(p.key)}" data-action="${p.playing ? "stop" : "play"}">${p.playing ? "■ Stop" : "▶ Play"}</button></span></div>`;
         })
         .join("")
@@ -760,6 +760,11 @@ document.addEventListener("click", async (e) => {
   if (act === "close-project") return ($("project-form").innerHTML = "");
   if (act === "save-project") return saveProject(b.dataset.key);
   if (act === "remove-project") return removeProject(b.dataset.key);
+  if (act === "trust-project") {
+    if (!confirm(`Tell Claude Code to trust ${b.dataset.key}'s folders?\n\n${(data?.projects.find(p => p.key === b.dataset.key)?.untrusted ?? []).join("\n")}\n\nAgents will then load each repo's own settings, hooks, skills and permission rules.`)) return;
+    try { await send("POST", `api/projects/${b.dataset.key}/trust`); } catch (e) { alert(e.message); }
+    return load();
+  }
   if (act === "save-settings") return saveSettings();
   if (act === "reset-settings") return renderSettings();
   if (b.dataset.action) await fetch(apiUrl(`api/projects/${b.dataset.key}/${b.dataset.action}`), { method: "POST" });

@@ -267,11 +267,12 @@ table.list tr.clickable:hover td { background: var(--hover); cursor: pointer; }
 .drawer-body { flex: 1; display: flex; overflow: hidden; }
 .drawer-main { flex: 1; overflow-y: auto; padding: 22px 30px 48px; min-width: 0; }
 .drawer-side { width: 286px; flex: none; overflow-y: auto; border-left: 1px solid var(--border); padding: 14px 14px 24px; display: flex; flex-direction: column; gap: 2px; background: var(--bg); }
-.side-title { font-size: 11.5px; font-weight: 600; color: var(--text-3); padding: 14px 8px 6px; }
+.side-title { flex-shrink: 0; font-size: 11.5px; font-weight: 600; color: var(--text-3); padding: 14px 8px 6px; }
 .side-title:first-child { padding-top: 4px; }
 
 /* Properties look like text until you hover or focus them. */
-.prop { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 6px; min-height: 32px; font-size: 13px; }
+.prop { flex-shrink: 0; display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 6px; min-height: 32px; font-size: 13px; }
+.prop > div { min-width: 0; }
 .prop > span:first-child { color: var(--text-3); font-size: 12.5px; padding-left: 8px; }
 .prop input, .prop select { width: 100%; height: 30px; border-color: transparent; background-color: transparent; box-shadow: none; padding-left: 8px; }
 .prop select { background-position: right 6px center; }
@@ -279,6 +280,10 @@ table.list tr.clickable:hover td { background: var(--hover); cursor: pointer; }
 .prop input:focus, .prop select:focus { background-color: var(--panel); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .prop .chips { padding: 4px 8px 0; }
+/* Relation rows must retain their wrapped height inside the scrolling sidebar. */
+.ticket-refs .chip { min-width: 0; max-width: 100%; flex: 0 0 auto; }
+.ticket-refs .chip a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ticket-refs .chip button { flex: none; }
 .prop-stack { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 
 .title-input { width: 100%; font-size: 22px; font-weight: 600; border: 0; background: transparent; padding: 2px 0; height: auto; letter-spacing: -0.02em; border-radius: 0; }

@@ -73,6 +73,11 @@ export function serveWeb(runner, port, { listen = true } = {}) {
         runner.resume();
         return json(200, { ok: true });
       }
+      const tm = /^\/api\/projects\/([A-Za-z0-9_-]+)\/trust$/.exec(url.pathname);
+      if (req.method === "POST" && tm) {
+        try { return json(200, { ok: true, trusted: runner.trustProject(tm[1]) }); }
+        catch (e) { return json(400, { error: e.message }); }
+      }
       const m = /^\/api\/projects\/([A-Za-z0-9_-]+)\/(play|stop)$/.exec(url.pathname);
       if (req.method === "POST" && m) {
         try {

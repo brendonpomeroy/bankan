@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import { categoryOf, isClosed, FAILED_LABEL } from './schedule.mjs';
+import { keepLease } from './lease.mjs';
 import { nonCached, total, recordRun } from './runs.mjs';
 import { StreamStats, sumUsage } from './telemetry.mjs';
 import { execute, terminate, ValidationQueue } from './process.mjs';
@@ -200,7 +201,9 @@ export async function runJob({ api, cfg, project, entry, dataDir, live, hooks, s
   const stop = () => { aborted = 'Runner stopped'; controller.abort(); };
   stopSignal.addEventListener('abort', stop, { once: true });
   if (stopSignal.aborted) stop();
-  const timer = setTimeout(() => { aborted = `ran past ${cfg.max_minutes} minutes`; controller.abort(); }, cfg.max_minutes * 60000);
+  // The budget covers the agent's work, not the wait for a turn to prepare a worktree.
+  let timer = null;
+  const startClock = () => { timer ??= setTimeout(() => { aborted = `ran past ${cfg.max_minutes} minutes`; controller.abort(); }, cfg.max_minutes * 60000); };
   const signal = controller.signal;
   const todo = todoStatus(project), review = reviewStatus(project, live.claimedStatus);
   let wt = null, branch = null, base = null, commits = 0, setup = null, validation = { status: 'unconfigured', checks: [] }, repairs = 0;
@@ -230,15 +233,8 @@ export async function runJob({ api, cfg, project, entry, dataDir, live, hooks, s
     writeFileSync(join(artifacts, 'run.json'), JSON.stringify(recorded, null, 2), { mode: 0o600 });
     return recorded;
   };
-  const heartbeat = setInterval(async () => {
-    try { await api.heartbeat(t.id, cfg.lease_seconds); }
-    catch (e) {
-      if (e.status !== 409 && e.status !== 404) return;
-      const now = await api.ticket(t.id).catch(() => null);
-      const cat = now ? categoryOf(project, now.status) : 'canceled';
-      if (cat !== 'started' && cat !== 'completed') { aborted = `ticket moved to ${now?.status ?? 'deleted'}`; controller.abort(); }
-    }
-  }, Math.max(10, cfg.lease_seconds / 3) * 1000);
+  const lease = keepLease({ api, ticketId: t.id, project, leaseSeconds: cfg.lease_seconds, log: m => console.error(m),
+    onLost: why => { aborted = why; controller.abort(); } });
 
   try {
     workflow = workflowFor(cfg, entry);
@@ -276,6 +272,7 @@ export async function runJob({ api, cfg, project, entry, dataDir, live, hooks, s
       if (signal.aborted) throw new Error(aborted);
       throw Object.assign(new Error(reason), { setupFailure: true });
     }
+    startClock();
     const packet = JSON.parse(readFileSync(packetPath, 'utf8'));
     let repair = null;
     for (let index = 0; ; index++) {
@@ -333,7 +330,7 @@ export async function runJob({ api, cfg, project, entry, dataDir, live, hooks, s
     reason = aborted ?? e.message;
   }
   finally {
-    clearInterval(heartbeat); clearTimeout(timer); stopSignal.removeEventListener('abort', stop);
+    lease.stop(); clearTimeout(timer); stopSignal.removeEventListener('abort', stop);
     // Preserve both committed and uncommitted changes before any cleanup.
     if (wt && base && existsSync(wt)) {
       commits = Number(await git(wt, 'rev-list', '--count', `${base}..${tip ?? 'HEAD'}`).catch(() => '0'));

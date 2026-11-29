@@ -58,6 +58,8 @@ export class StreamStats {
   limitHit(stderr) {
     if (this.rateLimit?.status === 'rejected') return { until: this.rateLimit.resetsAt ? new Date(this.rateLimit.resetsAt * 1000) : null, reason: `${this.rateLimit.rateLimitType ?? 'usage'} limit reached` };
     const text = `${this.result?.is_error ? this.lastText : ''}\n${stderr}`;
+    // Signed out: every run would fail the same way, so wait like a usage limit instead of failing tickets.
+    if (/failed to authenticate|oauth (session|token).*(expired|revoked)|invalid api key|please run \/login/i.test(text)) return { until: null, reason: 'Claude sign-in expired; run `claude` and /login again' };
     const m = /usage limit reached\|(\d+)|rate.?limit|usage limit/i.exec(text);
     return m ? { until: m[1] ? new Date(Number(m[1]) * 1000) : null, reason: 'usage limit reached' } : null;
   }

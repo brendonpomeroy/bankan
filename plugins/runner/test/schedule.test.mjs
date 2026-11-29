@@ -99,6 +99,13 @@ test("lint flags missing criteria and unlinked Touches overlaps", () => {
   assert.ok(msgs.some((m) => m.includes("shares Touches")));
 });
 
+test("StreamStats treats an expired sign-in as a pause, not a ticket failure", () => {
+  const s = new StreamStats();
+  s.line(JSON.stringify({ type: "assistant", message: { id: "m1", content: [{ type: "text", text: "Failed to authenticate: OAuth session expired and could not be refreshed" }] } }));
+  s.line(JSON.stringify({ type: "result", subtype: "success", is_error: true, terminal_reason: "api_error", session_id: "abc" }));
+  assert.match(s.limitHit("").reason, /sign-in expired/);
+});
+
 test("StreamStats totals usage, counts turns and spots a hard limit", () => {
   const s = new StreamStats();
   s.line(JSON.stringify({ type: "system", subtype: "init", session_id: "abc" }));
