@@ -7,9 +7,13 @@ Retro only collects and shows. It never changes tickets, and a missing retro nev
 ## Install
 
 ```bash
-ln -s ~/Documents/projects/bankan/plugins/retro ~/.bankan/plugins/retro
+mkdir -p ~/.bankan/installed/retro
+cp -R plugins/retro/. ~/.bankan/installed/retro/         # run from the bankan repo; repeat to update
+ln -s ~/.bankan/installed/retro ~/.bankan/plugins/retro
 launchctl kickstart -k gui/$(id -u)/dev.bankan.daemon    # restart BanKan to load it
 ```
+
+Install a copy rather than linking to a checkout under `~/Documents`, `~/Desktop` or `~/Downloads`: macOS doesn't let a background service read those folders, and BanKan hangs at startup waiting for permission.
 
 It needs Node 22 or later and a BanKan build with plugin MCP tools (`mcp = true` in a manifest). If `node` isn't on the daemon's `PATH` (see [docs/PLUGINS.md](../../docs/PLUGINS.md)), put an absolute path in `plugin.toml`. Start a new Claude Code session afterwards: tools are listed when a session starts.
 
